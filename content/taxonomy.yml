@@ -1,0 +1,113 @@
+categories:
+  infra:
+    ko: 인프라
+    en: Infrastructure
+    color: "#2f5bff"
+  engineering:
+    ko: 개발
+    en: Engineering
+    color: "#7c5cff"
+  product:
+    ko: 제품
+    en: Product
+    color: "#22c55e"
+  campaign:
+    ko: 캠페인
+    en: Campaign
+    color: "#f59e0b"
+  recap:
+    ko: 회고
+    en: Retrospective
+    color: "#38bdf8"
+
+tags:
+  home-server:
+    ko: 홈서버
+    en: Home Server
+  ubuntu:
+    ko: Ubuntu
+    en: Ubuntu
+  opencard-web-cloud:
+    ko: OpenCard Web Cloud
+    en: OpenCard Web Cloud
+  linux:
+    ko: Linux
+    en: Linux
+  docker:
+    ko: Docker
+    en: Docker
+  alpine-linux:
+    ko: Alpine Linux
+    en: Alpine Linux
+  cloudflare:
+    ko: Cloudflare
+    en: Cloudflare
+  oracle-cloud:
+    ko: Oracle Cloud
+    en: Oracle Cloud
+  networking:
+    ko: 네트워킹
+    en: Networking
+  operations:
+    ko: 운영
+    en: Operations
+  automation:
+    ko: 자동화
+    en: Automation
+  opencard-one:
+    ko: OpenCard One
+    en: OpenCard One
+  oauth:
+    ko: OAuth
+    en: OAuth
+  mysql:
+    ko: MySQL
+    en: MySQL
+  security:
+    ko: 보안
+    en: Security
+  free-tier:
+    ko: 무료 티어
+    en: Free Tier
+  android:
+    ko: Android
+    en: Android
+  open-android:
+    ko: OPEN ANDROID
+    en: OPEN ANDROID
+  open-source:
+    ko: 오픈소스
+    en: Open Source
+  campaign:
+    ko: 캠페인
+    en: Campaign
+  retrospective:
+    ko: 회고
+    en: Retrospective
+  "2026":
+    ko: "2026"
+    en: "2026"
+  milestones:
+    ko: 마일스톤
+    en: Milestones
+  ssh:
+    ko: SSH
+    en: SSH
+  relay:
+    ko: 중계
+    en: Relay
+  privacy:
+    ko: 개인정보
+    en: Privacy
+  api:
+    ko: API
+    en: API
+  developer-tools:
+    ko: 개발 도구
+    en: Developer Tools
+  ubuntu-to-alpine:
+    ko: ubuntu-to-alpine
+    en: ubuntu-to-alpine
+  tls:
+    ko: TLS
+    en: TLS

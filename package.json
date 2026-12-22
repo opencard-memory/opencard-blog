@@ -1,0 +1,11 @@
+{
+  "name": "opencard-blog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenCard Blog — blog.opencard.uk (official technical blog, Cloudflare Worker, pre-rendered KO/EN static site)",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "deploy": "python3 scripts/deploy.py"
+  }
+}

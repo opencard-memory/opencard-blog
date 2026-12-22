@@ -1,0 +1,158 @@
+slug: opencard-one-unified-account
+date: "2026-12-22T09:00:00+09:00"
+category: product
+tags:
+  - opencard-one
+  - oauth
+  - mysql
+  - security
+  - api
+featured: false
+accent: green
+title:
+  ko: "OpenCard One 통합 계정 개발기"
+  en: "Building OpenCard One: A Unified Account for Every OpenCard Service"
+summary:
+  ko: |
+    서비스마다 따로 놀던 계정을 하나로 묶은 OpenCard One — 기존 계정 호환, OAuth 2.0/OIDC, 서비스별 자동 프로비저닝, 그리고 설계 과정에서 내린 결정들을 공유합니다.
+  en: |
+    How OpenCard One unified separate service accounts: legacy-compatible routing, OAuth 2.0/OIDC, automatic provisioning per service, and the design decisions made along the way.
+body:
+  ko: |
+    ## 계정이 서비스마다 따로였다
+
+    OpenCard에는 여러 웹 서비스가 있습니다. OpenCard Web Cloud는 이메일과 비밀번호로, 조이고뉴스 2와 JEGA TV는 Firebase의 Google 로그인으로, Message는 또 다른 계정 체계로 동작했습니다. 같은 이메일로 여러 서비스에 가입하면 계정이 여러 개 생기고, 비밀번호를 잊거나 관리 화면을 찾기가 금방 복잡해졌습니다.
+
+    목표는 분명했습니다. **"OpenCard의 모든 서비스는 하나의 계정, OpenCard One으로 로그인한다."**
+
+    ## 하나의 로그인, 원래 하던 일로 바로 복귀
+
+    새 흐름은 사용자 입장에서 아주 단순합니다.
+
+    1. 각 서비스에서 로그인 버튼을 누릅니다.
+    2. `account.opencard.uk`의 OpenCard One으로 이동하면 **"{서비스 이름}에 로그인"** 화면이 뜹니다.
+    3. 로그인하거나 가입하면, 마이페이지가 아니라 **원래 서비스로 바로 자동 리다이렉트**됩니다.
+
+    서비스 입장에서는 OpenCard One이 OAuth 2.0 인증 서버 역할을 합니다. OpenCard가 직접 운영하는 first-party 서비스는 매번 동의 화면을 띄우지 않고 자동으로 승인하며, 외부 개발자가 등록한 앱은 기존처럼 동의 화면을 거칩니다. `account.opencard.uk`에 직접 들어와 로그인한 경우에만 계정 관리 페이지(`/manage`)로 이동합니다.
+
+    ## 데이터 모델: 하나의 신원, 여러 경로
+
+    통합 계정의 데이터는 홈서버의 MySQL 8.0 데이터베이스 `opencard_one`에 저장되고, 제어 평면이 SSH 터널로 접속합니다. 핵심 테이블은 다음과 같습니다.
+
+    | 테이블 | 역할 |
+    | --- | --- |
+    | `one_users` | OpenCard One 통합 계정(이메일, 비밀번호 해시, 표시 이름 등) |
+    | `one_routes` | 기존 서비스별 계정과 통합 계정을 잇는 라우팅 정보 |
+    | `one_links` | 사용자가 연결한 서비스별 프로필 |
+    | `one_sessions` · `one_oauth_tokens` · `one_oauth_codes` · `one_oauth_consents` | 세션, 토큰, 인증 코드, 동의 기록 |
+    | `one_oauth_clients` | first-party 및 외부 개발자 OAuth 클라이언트 |
+    | `one_ai_threads` · `one_ai_messages` · `one_ai_settings` | AI 서비스 대화 내역과 암호화된 설정 |
+
+    기존 사용자를 버리지 않는 것이 가장 큰 숙제였습니다. 예를 들어 오래전에 Web Cloud에 가입한 계정과 조이고뉴스 2에 Google로 가입한 계정이 같은 이메일이라면, 서비스별 기존 데이터는 그대로 둔 채 하나의 OpenCard One 계정으로 묶습니다. 로그인 화면에서 이메일을 입력했을 때 기존 서비스 소속 계정이면 해당 서비스의 기존 인증 방식으로 호환 로그인을 진행하고, 처음 쓰는 서비스는 첫 로그인 때 프로필을 자동으로 만들어 줍니다.
+
+    ## OAuth 2.0과 OpenID Connect
+
+    OpenCard One은 직접 만든 간이 로그인을 쓰지 않고 표준 프로토콜 위에 올렸습니다.
+
+    - **Authorization Code + PKCE(S256)** — 브라우저·공개 클라이언트는 PKCE가 필수이고, 기밀 클라이언트는 `client_secret`을 사용합니다.
+    - **RS256 ID 토큰** — `/.well-known/openid-configuration`과 `/.well-known/jwks.json`을 공개해 외부 앱이 토큰을 검증할 수 있습니다.
+    - **엔드포인트** — `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/introspect`, `/oauth/revoke`.
+    - **스코프** — `openid`, `email`, `profile`, `services`, `offline_access`.
+
+    외부 개발자는 `developers.opencard.uk`의 대시보드나 API로 자기 앱을 등록하고 `client_id`와 시크릿을 발급받을 수 있습니다. API 게이트웨이에는 OpenCard One OAuth 서비스도 추가되어, 다른 서비스와 같은 방식으로 월 한도와 요금제 통계를 관리합니다.
+
+    ## 실제로 고민했던 결정들
+
+    ### Google 로그인은 어디에 둘까
+
+    기존 Firebase 프로젝트들과 섞지 않기 위해 OpenCard One 전용 Firebase 프로젝트를 하나 더 두었습니다. 사용자는 OpenCard One 화면에서 Google 로그인을 쓰지만, 내부적으로는 One이 신원을 관리하고 각 서비스에는 서비스가 이해하는 형태로 로그인을 넘겨줍니다. 예를 들어 Firebase 기반 서비스에는 custom token을 발급하고, Firestore 프로필이 없으면 처음 한 번 만들어 줍니다. Message 서비스는 이메일/비밀번호 계정을 쓰기 때문에 만들어진 임시 비밀번호를 AES-256-GCM으로 암호화해 저장합니다.
+
+    ### 기존 계정과 새 계정의 경계
+
+    기존 사용자 목록은 **호환성**을 위해 남겨 두었습니다. 새 가입과 로그인은 모두 OpenCard One에서 시작하되, 예전 계정은 One 화면에서 이메일을 확인한 뒤 기존 서비스 DB로 인증하는 방식입니다. 서비스 화면에서는 이제 자체 가입·로그인 폼을 없애고 `OpenCard One로 계속하기` 버튼만 보여 줍니다. 계정 관리 화면에서도 내 계정이 어디에 속하는지에 따라 알맞은 관리 페이지로 안내하는 모달을 띄웁니다.
+
+    ### 문구의 힘
+
+    처음에는 `account.opencard.uk`에 그냥 "로그인"이라고 떴습니다. 사용자는 내가 지금 어디로 로그인하는지 헷갈렸습니다. 화면 제목을 **`OpenCard Web Cloud에 로그인`**, **`조이고뉴스 2에 로그인`**처럼 바꾸자 흐름이 훨씬 자연스러워졌습니다. 작은 UX 변화였지만 통합 계정에서는 서비스 맥락을 계속 보여 주는 것이 중요했습니다.
+
+    ## 통합 계정이 가져온 것
+
+    지금 OpenCard Web Cloud, 조이고뉴스 2, JEGA TV, Message, AI Chat, AI API Chat, Seoul Metro TTS가 같은 계정 체계로 동작합니다. 로그아웃은 One에서 한 번, 로그인도 한 번이면 다른 서비스로 자연스럽게 이어집니다. 무엇보다 새 서비스를 추가할 때 로그인 기능을 처음부터 다시 만들 필요가 없어졌습니다.
+
+    ## 배운 점
+
+    - 마이그레이션에서 어려운 것은 새 계정을 만드는 일이 아니라 **기존 계정을 깨뜨리지 않는 일**이었습니다.
+    - 하나의 신원을 유지하려면 서비스별 라우팅과 프로비저닝이 깔끔해야 합니다.
+    - 보안은 처음부터 프로토콜과 저장 방식으로 확보해야 합니다(PKCE, 해시 저장, AES-256-GCM, 감사 로그).
+    - UX 문구 하나가 사용자의 혼란을 크게 줄여 줍니다.
+
+    다음 단계는 외부 개발자들이 OpenCard One을 자기 앱에 더 쉽게 붙일 수 있도록 문서와 SDK를 다듬는 일입니다.
+  en: |
+    ## Every service had its own account
+
+    OpenCard spans several web services. OpenCard Web Cloud used email and password, 조이고뉴스 2 and JEGA TV used Firebase Google sign-in, and Message had another account system again. Signing up with the same email created several accounts, and finding the right password or management page quickly became confusing.
+
+    The goal was clear: **one account for every OpenCard service — sign in with OpenCard One.**
+
+    ## One login, straight back to what you were doing
+
+    For a user the new flow is simple:
+
+    1. Press sign-in on any service.
+    2. You land on OpenCard One at `account.opencard.uk`, which shows **"Sign in to {Service Name}"**.
+    3. After signing in or creating an account, you are redirected straight back to the service — not to a profile page.
+
+    For services, OpenCard One acts as an OAuth 2.0 authorization server. OpenCard's own first-party services are approved automatically without a consent screen, while apps registered by external developers still go through consent. Only when you visit `account.opencard.uk` directly do you land on the account management page (`/manage`) after login.
+
+    ## Data model: one identity, many routes
+
+    Unified account data lives in a MySQL 8.0 database called `opencard_one` on the home server, reached by the control plane through an SSH tunnel. The core tables are:
+
+    | Table | Purpose |
+    | --- | --- |
+    | `one_users` | Unified OpenCard One accounts (email, password hash, display name, etc.) |
+    | `one_routes` | Routing between legacy service accounts and unified accounts |
+    | `one_links` | Per-service profiles linked by the user |
+    | `one_sessions`, `one_oauth_tokens`, `one_oauth_codes`, `one_oauth_consents` | Sessions, tokens, authorization codes and consents |
+    | `one_oauth_clients` | First-party and external developer OAuth clients |
+    | `one_ai_threads`, `one_ai_messages`, `one_ai_settings` | AI chat history and encrypted settings |
+
+    Not abandoning existing users was the hardest part. If an old Web Cloud account and a Google account on 조이고뉴스 2 share the same email, the per-service data stays intact and both are attached to one OpenCard One account. When that email is entered on the login screen, One recognises the legacy service account and authenticates through that service's existing method; on a service the user has never opened, a profile is provisioned automatically at first login.
+
+    ## OAuth 2.0 and OpenID Connect
+
+    Rather than inventing a custom login, OpenCard One is built on standard protocols:
+
+    - **Authorization Code + PKCE (S256)** — PKCE is required for public/browser clients, while confidential clients use a `client_secret`.
+    - **RS256 ID tokens** — `/.well-known/openid-configuration` and `/.well-known/jwks.json` are public so external apps can verify tokens.
+    - **Endpoints** — `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`, `/oauth/introspect`, `/oauth/revoke`.
+    - **Scopes** — `openid`, `email`, `profile`, `services`, `offline_access`.
+
+    External developers can register apps and obtain a `client_id` and secret from the dashboard or API at `developers.opencard.uk`. OpenCard One OAuth is also exposed as a service on the API gateway with monthly quotas and plan usage like every other API.
+
+    ## Decisions we actually wrestled with
+
+    ### Where should Google sign-in live?
+
+    To avoid mixing with existing Firebase projects, OpenCard One got its own dedicated Firebase project. Users simply choose "Continue with Google" on the One screen. Internally One owns the identity and hands each service a credential in a form it understands: Firebase-based services receive a custom token and get a Firestore profile provisioned on first use; Message relies on email/password, so the generated temporary password is stored encrypted with AES-256-GCM.
+
+    ### The boundary between legacy and new accounts
+
+    The legacy user list stays for **compatibility**. All new sign-ups and sign-ins begin at OpenCard One, but for an old account One checks the email and authenticates against the original service database. Service UIs no longer show their own sign-up or login forms; they present a single "Continue with OpenCard One" button. Account management screens show a modal pointing One accounts to the right management page.
+
+    ### The power of wording
+
+    At first, `account.opencard.uk` just said "Sign in". Users were not sure which service they were signing in to. Changing the heading to **`Sign in to OpenCard Web Cloud`** or **`Sign in to JEGA TV`** made the flow feel natural. It looks like a tiny UX change, but in a unified login, keeping service context visible matters.
+
+    ## What the unified account enabled
+
+    OpenCard Web Cloud, 조이고뉴스 2, JEGA TV, Message, AI Chat, AI API Chat and Seoul Metro TTS now share one account system. Sign out once in One, and one sign-in carries you across services. Most importantly, a new service no longer needs its own login implementation from scratch.
+
+    ## Lessons learned
+
+    - The hard part of migration is not creating new accounts; it is **not breaking the old ones**.
+    - One identity needs clean per-service routing and provisioning.
+    - Security belongs in the protocol and storage from day one: PKCE, hashed passwords, AES-256-GCM for stored secrets, audit logs.
+    - One well-chosen line of UI copy can remove a lot of confusion.
+
+    Next, we are polishing the docs and SDKs so external developers can attach OpenCard One to their apps more easily.

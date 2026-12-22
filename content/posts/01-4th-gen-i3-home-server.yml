@@ -1,0 +1,125 @@
+slug: 4th-gen-i3-home-server
+date: "2026-12-16T09:00:00+09:00"
+category: infra
+tags:
+  - home-server
+  - ubuntu
+  - opencard-web-cloud
+  - linux
+featured: false
+accent: blue
+title:
+  ko: "4세대 i3 홈서버로 무료 클라우드 서비스를 만든 이야기"
+  en: "How We Built a Free Cloud Service on a 4th-Gen Intel i3 Home Server"
+summary:
+  ko: |
+    2014년산 인텔 코어 i3-4150 데스크톱에 우분투를 올려, 256MB 메모리의 무료 Alpine 컨테이너 클라우드 'OpenCard Web Cloud'를 운영하게 된 과정을 정리합니다.
+  en: |
+    How a 2014 Intel Core i3-4150 desktop running Ubuntu became the home of OpenCard Web Cloud — free 256 MB Alpine Linux containers served from a ten-year-old PC.
+body:
+  ko: |
+    ## 10년 된 PC 한 대에서 시작했다
+
+    OpenCard Web Cloud의 컴퓨트 호스트는 화려한 서버 랙이 아닙니다. 2014년에 나온 **인텔 코어 i3-4150**(4세대 Haswell, 2코어 4스레드, 3.5GHz)과 ASUS B85M-G 메인보드, **DDR3 12GB 1600MHz** 메모리, 인텔 HD Graphics 4400 내장 그래픽, 1TB HDD 두 대로 이루어진 평범한 데스크톱입니다.
+
+    처음에는 Windows 11이 깔려 있었습니다. 하지만 서버로 쓰기에는 윈도우가 너무 무거웠습니다. **Ubuntu 24.04.5 LTS**로 갈아탄 뒤 터미널 모드(`multi-user.target`)로 부팅하니 유휴 메모리 사용량이 600MB~1GB 수준으로 줄었고, 남는 자원을 거의 전부 서비스에 쓸 수 있게 됐습니다. 메모리는 4GB 모듈 세 개로 12GB를 맞췄는데, 마지막 두 개는 8,000원짜리 중고 DDR3로 들여 8GB에서 12GB로 올렸습니다.
+
+    ## 새 서버 대신 이미 있던 자원을 골랐다
+
+    작은 클라우드 서비스를 직접 운영하려고 하면 가장 먼저 부딪히는 벽이 비용입니다. 12GB 메모리에 고정 CPU를 가진 가상 서버를 매달 빌리면 학생에게는 부담스러운 금액이 됩니다.
+
+    대신 이미 켜져 있는 PC를 다시 봤습니다. 평소 사용 메모리가 12GB 중 2~3GB에 불과했고, 1TB 하드디스크 두 대도 대부분 비어 있었습니다. i3-4150의 2코어 4스레드는 24시간 고정으로 쓸 수 있어, 버스트 공유 방식의 무료 클라우드 VM보다 CPU 보장은 오히려 낫습니다. 대신 집의 전원과 인터넷 회선에 의존한다는 약점을 안게 됩니다.
+
+    ## 무료 컨테이너 클라우드의 골격
+
+    OpenCard Web Cloud가 제공하는 **Nano (Always Free)** 인스턴스는 이렇습니다.
+
+    | 항목 | 사양 |
+    | --- | --- |
+    | CPU | 0.1 OCPU |
+    | 메모리 | 256MB RAM |
+    | 디스크 | 1GB |
+    | 네트워크 | 10Mbps · 트래픽 무제한 |
+    | 운영체제 | Alpine Linux |
+
+    전체 구조는 세 층으로 나뉩니다.
+
+    - **엣지**: Cloudflare가 도메인·프록시·콘솔 화면을 맡습니다.
+    - **제어 평면과 중계**: 오라클 클라우드의 무료 VM이 API, 인증, SSH 중계, HTTPS 종료를 담당합니다.
+    - **컴퓨트와 저장소**: 집에 있는 i3 PC가 실제 Docker/Alpine 컨테이너를 돌립니다.
+
+    컨테이너는 `--cpus=0.1 --memory=256m --pids-limit=64` 제한으로 만들고, `tc`로 10Mbps를 걸며, `--restart unless-stopped`로 재부팅 뒤에도 살아나게 합니다. Docker 저장소는 45GB sparse XFS 루프백 파일에 `pquota`를 걸어 인스턴스마다 1GB 하드 쿼터를 적용했습니다. 1,023MiB쯤에서 실제로 `No space left on device`가 나는 것을 확인한 뒤라, 쿼터가 제대로 동작한다는 뜻이었습니다.
+
+    ## 작은 안정성 장치들
+
+    오래된 하드웨어를 서버로 쓰려면 사소한 문제를 자동으로 넘겨야 합니다.
+
+    - 부팅 뒤 Docker 브리지 IP가 `.2`와 `.3` 사이에서 바뀌면, 에이전트가 nginx 업스트림과 `tc` 설정을 자동으로 다시 맞춥니다.
+    - BIOS의 **AC 전원 복원: 마지막 상태** 옵션과 `earlyoom`, 하드웨어 워치독을 켜 두어 갑작스러운 정전이나 메모리 고갈 뒤에도 스스로 돌아오게 했습니다.
+    - 컨테이너의 아웃바운드 트래픽은 Cloudflare WARP WireGuard 터널과 `fwmark` 정책 라우팅을 거쳐 나갑니다. 컨테이너 안에서 확인한 Cloudflare 추적 페이지는 `warp=on`을 보여 줬습니다.
+    - 30초마다 CPU·대역폭·아웃바운드 연결 수를 제어 평면에 보고하고, 비정상 사용이 감지되면 자동으로 인스턴스를 멈춥니다.
+
+    ## 비용 이야기
+
+    새로 산 하드웨어는 사실상 없습니다. 이미 있던 PC에 8,000원짜리 램 두 개를 더한 것이 전부이고, 나머지는 전기세와 도메인 비용, 그리고 무료 티어 안에서 쓰는 오라클 클라우드와 Cloudflare입니다.
+
+    사용자 한 명에게 0.1 OCPU와 256MB 메모리를 내어 줘도 추가 비용이 크지 않습니다. 가장 비싼 자원은 서버가 아니라 **운영하는 사람의 시간**이어서, 컨테이너 생성·중지·복구·모니터링을 최대한 자동화하는 데 공을 들였습니다.
+
+    ## 배운 것
+
+    구형 PC도 운영체제를 바꾸고 격리와 자동화를 갖추면 충분히 쓸 만한 클라우드 호스트가 됩니다. 중요한 것은 최신 CPU가 아니라 **작은 자원을 안정적으로 나눠 주는 구조**였습니다. 물론 256MB 메모리에서는 무거운 런타임이 쿼터보다 먼저 OOM으로 멈출 수 있다는 한계도 정직하게 안내하고 있습니다.
+
+    다음 글에서는 제어 평면과 중계를 오라클 클라우드에 둔 이유와, 무료 Alpine 인스턴스를 왜 제공하는지 더 자세히 다룹니다.
+  en: |
+    ## It started with a ten-year-old PC
+
+    The compute host behind OpenCard Web Cloud is not a rack of servers. It is a 2014 desktop: an **Intel Core i3-4150** (4th-gen Haswell, 2 cores / 4 threads, 3.5 GHz), an ASUS B85M-G motherboard, **12 GB of DDR3-1600**, Intel HD Graphics 4400, and two 1 TB hard drives.
+
+    It originally ran Windows 11, which was far too heavy for a server. After switching to **Ubuntu 24.04.5 LTS** and booting into terminal mode (`multi-user.target`), idle memory dropped to roughly 600 MB–1 GB, leaving almost all of the machine free for services. The RAM is now three 4 GB modules — a pair of second-hand sticks bought for about 8,000 KRW took it from 8 GB to 12 GB.
+
+    ## Reusing what was already here instead of renting bigger hardware
+
+    The first obstacle to running a small cloud service is cost. Renting a virtual server with 12 GB of RAM and dedicated CPU cores is expensive every month, especially for a student.
+
+    So we looked again at the PC that was already switched on. It used only 2–3 GB of its 12 GB in everyday use, and both 1 TB drives were mostly empty. Its 2 cores / 4 threads are available around the clock, which is more guaranteed CPU than a burstable free cloud VM. The trade-off is dependence on home power and an internet connection.
+
+    ## The shape of a free container cloud
+
+    The **Nano (Always Free)** instance offered by OpenCard Web Cloud looks like this:
+
+    | Resource | Specification |
+    | --- | --- |
+    | CPU | 0.1 OCPU |
+    | Memory | 256 MB RAM |
+    | Disk | 1 GB |
+    | Network | 10 Mbps · unmetered traffic |
+    | Operating system | Alpine Linux |
+
+    The platform has three layers:
+
+    - **Edge**: Cloudflare handles DNS, proxying and the console frontend.
+    - **Control plane and relay**: a free Oracle Cloud VM handles the API, authentication, SSH relay and HTTPS termination.
+    - **Compute and storage**: the i3 at home runs the actual Docker/Alpine containers.
+
+    Each container is created with `--cpus=0.1 --memory=256m --pids-limit=64`, shaped to 10 Mbps with `tc`, and given `--restart unless-stopped` so it comes back after a reboot. Docker lives on a 45 GB sparse XFS loopback image with `pquota`, which enforces a hard 1 GB quota per instance. We watched a container hit `No space left on device` at 1,023 MiB, which confirmed the quota was doing its job.
+
+    ## Small reliability measures
+
+    Running old hardware as a server means automating away the little failures.
+
+    - When the Docker bridge IP flips between `.2` and `.3` after a reboot, the agent re-synchronises the nginx upstream and `tc` settings automatically.
+    - The BIOS option **Restore on AC Power Loss: Last State**, `earlyoom` and a hardware watchdog help the machine recover from power cuts and memory pressure on its own.
+    - Outbound container traffic leaves through a Cloudflare WARP WireGuard tunnel with `fwmark` policy routing. Cloudflare's trace page inside a container reports `warp=on`.
+    - Every 30 seconds the agent reports CPU, bandwidth and outbound connection counts to the control plane and stops an instance automatically if usage looks abusive.
+
+    ## The cost story
+
+    There was essentially no new hardware to buy: an existing PC plus two 8,000 KRW RAM sticks. The remaining costs are electricity, the domain, and free tiers from Oracle Cloud and Cloudflare.
+
+    Giving one user 0.1 OCPU and 256 MB does not add meaningful cost. The most expensive resource is not the server — it is **the operator's time**, so container creation, stopping, recovery and monitoring are automated as far as possible.
+
+    ## What we learned
+
+    An old PC with the right operating system, isolation and automation can be a perfectly usable cloud host. What matters is not the newest CPU but **a structure that shares small resources reliably**. We are also upfront about the limits: with 256 MB, a heavy runtime can hit OOM before it ever reaches the 1 GB disk quota.
+
+    The next posts explain why the control plane and relay live on Oracle Cloud, and why we offer free Alpine Linux instances.

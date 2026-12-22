@@ -1,0 +1,154 @@
+slug: oracle-cloud-and-home-server
+date: "2026-12-19T09:00:00+09:00"
+category: infra
+tags:
+  - oracle-cloud
+  - home-server
+  - relay
+  - networking
+  - cloudflare
+featured: false
+accent: cyan
+title:
+  ko: "Oracle Cloud와 홈서버를 결합한 이유"
+  en: "Why We Combined Oracle Cloud with a Home Server"
+summary:
+  ko: |
+    고정 2코어 홈서버와 무료 Oracle Cloud VM을 역할별로 나눠 쓰는 구조 — 중계·제어 평면·TLS를 오라클에 두고 컴퓨트를 집에 둔 이유와 실제로 부딪힌 문제들.
+  en: |
+    Splitting work between a fixed 2-core home server and a free Oracle Cloud VM: why the control plane, relay and TLS live in Oracle while compute stays at home, and the problems encountered along the way.
+body:
+  ko: |
+    ## 성격이 완전히 다른 두 서버
+
+    OpenCard의 인프라는 두 대의 작은 서버를 축으로 돌아갑니다.
+
+    **집에 있는 홈서버**는 2014년산 인텔 코어 i3-4150(2코어 4스레드, 24시간 고정), DDR3 12GB, 1TB HDD 두 대를 가진 데스크톱입니다. 새로 산 것이 거의 없어 비용이 들지 않고, 고정된 2코어와 12GB 메모리, 넉넉한 디스크는 컨테이너와 데이터베이스를 돌리기에 충분합니다. 대신 집의 전원과 인터넷 회선에 의존하고, 공인 IP가 바뀔 수 있으며, 회선 장애나 정전이 생기면 멈춥니다.
+
+    **오라클 클라우드의 무료 VM**은 AMD EPYC 기반의 버스트 공유 CPU(최소 1/8~최대 1 OCPU)와 1GB 남짓한 메모리를 가진 작은 가상 서버입니다. 무겁게 연산하기에는 부족하지만, 고정된 공인 IP와 안정적인 24시간 가동, 넉넉한 네트워크를 제공합니다. 제어 평면과 중계 역할에는 딱 맞는 크기입니다.
+
+    ## 역할을 나누면 둘 다 강해진다
+
+    두 서버를 같은 일을 하는 예비품으로 두는 대신, **성격에 맞는 역할**을 나눴습니다.
+
+    | 층 | 위치 | 하는 일 |
+    | --- | --- | --- |
+    | 엣지 | Cloudflare | DNS, 프록시, Workers(상태·서포트·개발자 포털·블로그), Pages |
+    | 제어 평면·중계 | Oracle Cloud VM | API, 인증, 컨테이너 상태 관리, SSH·HTTPS 중계, TLS 종료, 하트비트 수신 |
+    | 컴퓨트·저장소 | 홈서버 | Docker/Alpine 컨테이너, MySQL, 실험용 서비스, 디스크 |
+
+    구체적으로 오라클 VM은 다음을 맡습니다.
+
+    - **제어 평면 API**: Cloudflare 뒤에 숨어 있는 Node.js 서비스가 로그인, 인스턴스 관리, API 키, 요금제, 상태 수집을 처리합니다.
+    - **SSH·TCP/UDP 중계**: Nginx `stream`이 20001~20100 포트 대역을 홈서버 컨테이너의 SSH로 전달합니다. 사용자는 오라클의 고정 주소로 접속하지만 실제 세션은 집 안의 컨테이너에서 이어집니다.
+    - **HTTPS와 인증서**: `*.cloud.opencard.uk` 와일드카드 Let's Encrypt 인증서를 오라클 쪽에서 종료하고, 컨테이너별 HTTPS 서브도메인을 제공합니다.
+    - **하트비트 수신**: 홈서버가 5초마다 보내는 상태를 받아 대시보드에 띄우고, 15초 이상 끊기면 오프라인으로 판단합니다.
+
+    홈서버는 이 중계를 통해 들어온 요청을 받아 실제 컨테이너와 데이터를 다룹니다. 컨테이너의 아웃바운드는 Cloudflare WARP를 거치므로 집 회선의 IP가 바깥에 드러나지 않습니다.
+
+    ## 실제로 부딪힌 문제들
+
+    구조가 단순해 보여도 현실에서는 작은 문제가 계속 나왔습니다.
+
+    ### 모바일 데이터에서 SSH가 되지 않았다
+
+    와이파이에서는 잘 되던 SSH가 휴대폰 모바일 데이터(IPv6)에서는 타임아웃됐습니다. 오라클 측 `ip6tables`에서 20001~20100 포트를 열고, 오라클 VCN의 IPv6 라우트와 보안 목록에 `::/0` 1024~65535 TCP·UDP를 추가하자 해결됐습니다.
+
+    ### 와일드카드 인증서
+
+    `*.cloud.opencard.uk` 인증서는 DNS-01 방식으로 받았는데, 당시 Cloudflare API 토큰이 없어 수동 TXT 레코드로 발급했습니다. 인증서는 2027년 3월까지 유효하므로 그 전에 API 토큰을 발급해 자동 갱신으로 바꿀 예정입니다.
+
+    ### 재부팅 뒤 브리지 IP가 바뀐다
+
+    홈서버 Docker 브리지의 주소가 재부팅에 따라 `.2`와 `.3`을 오갑니다. 에이전트가 nginx 업스트림과 `tc` 설정을 자동으로 다시 맞추도록 보강해 이제는 신경 쓰지 않아도 됩니다.
+
+    ### 집 PC가 재부팅됐다
+
+    콘솔에서 들어온 인터럽트로 홈서버가 한 번 재부팅됐습니다. 오라클의 제어 평면과 상태 페이지는 영향을 받지 않았기 때문에 바로 상황을 파악할 수 있었고, 컨테이너는 `unless-stopped` 정책으로 자동 복구됐습니다.
+
+    ## 왜 전부 클라우드로, 또는 전부 집으로 하지 않았나
+
+    **전부 클라우드로** 가려면 12GB 메모리에 고정 CPU를 가진 VM을 매달 빌려야 합니다. 학생이 감당하기 어려운 금액이고, 무료 티어만으로는 사용자 컨테이너를 돌릴 자원이 나오지 않습니다.
+
+    **전부 홈서버로** 가려면 집 IP를 DNS에 노출하고 공유기 포트 포워딩으로 직접 서비스를 열어야 합니다. 공인 IP가 바뀌면 접속이 끊기고, 정전이나 회선 문제로 플랫폼 전체가 사라지며, 보안 노출면도 커집니다.
+
+    두 서버를 결합하면 **고정 진입점과 안정적인 제어 평면은 오라클이, 값싼 컴퓨트와 저장소는 집이** 맡습니다. 이 구조 덕분에 무료 컨테이너 클라우드를 큰 비용 없이 시작할 수 있었습니다.
+
+    ## 설계 원칙
+
+    1. 제어 평면과 컴퓨트를 분리해 한쪽 장애가 다른 쪽을 멈추지 않게 합니다.
+    2. 집 IP를 DNS에 올리지 않고, 인바운드는 Cloudflare와 오라클 중계를 통해서만 받습니다.
+    3. 컨테이너 아웃바운드는 WARP로 격리합니다.
+    4. 생존 여부는 하트비트와 외부 상태 페이지로 이중 확인합니다.
+    5. 정전·재부팅 뒤에는 사람이 손대지 않아도 서비스가 돌아오게 자동화합니다.
+
+    ## 다음 과제
+
+    인증서 자동 갱신(Cloudflare API 토큰), 홈서버 설정과 데이터의 정기 백업, 오라클 VM의 버스트 CPU 한계를 고려한 부하 분산이 남아 있습니다. 지금의 결합 구조를 유지하면서 각 층의 약점을 하나씩 줄여 나가는 것이 다음 목표입니다.
+  en: |
+    ## Two servers with very different strengths
+
+    OpenCard's infrastructure rests on two small servers.
+
+    The **home server** is a 2014 desktop: an Intel Core i3-4150 (2 cores / 4 threads, available around the clock), 12 GB of DDR3 and two 1 TB hard drives. Almost nothing was bought for it, so its cost is effectively zero. Its fixed 2 cores, 12 GB of RAM and generous disk are plenty for containers and a database. The downside is dependence on home power and internet — the public IP can change, and an outage or blackout stops it.
+
+    The **free Oracle Cloud VM** is a small instance with burstable shared AMD EPYC CPU (from 1/8 up to 1 OCPU) and around 1 GB of RAM. It is not built for heavy compute, but it offers a stable public IP, reliable 24/7 uptime and generous networking. That is exactly the right size for a control plane and relay.
+
+    ## Splitting the work makes both stronger
+
+    Instead of treating them as interchangeable backups, we gave each the role that fits it.
+
+    | Layer | Location | Responsibility |
+    | --- | --- | --- |
+    | Edge | Cloudflare | DNS, proxy, Workers (status, support, developer portal, blog), Pages |
+    | Control plane & relay | Oracle Cloud VM | API, auth, container state, SSH/HTTPS relay, TLS termination, heartbeat receiver |
+    | Compute & storage | Home server | Docker/Alpine containers, MySQL, experiments, disks |
+
+    Specifically, the Oracle VM handles:
+
+    - **Control-plane API**: a Node.js service behind Cloudflare handles login, instance management, API keys, plans and status collection.
+    - **SSH and TCP/UDP relay**: Nginx `stream` forwards ports 20001–20100 to container SSH endpoints on the home server. Users connect to Oracle's stable address while the session continues to a container inside the house.
+    - **HTTPS and certificates**: wildcard Let's Encrypt certificates for `*.cloud.opencard.uk` terminate on the Oracle side, giving each container an HTTPS subdomain.
+    - **Heartbeat receiver**: the home server reports every five seconds; the dashboard shows live stats and marks it offline after fifteen seconds of silence.
+
+    The home server receives relayed traffic and runs the real containers and data. Container outbound traffic goes through Cloudflare WARP, so the home connection's IP is not exposed.
+
+    ## Problems we actually hit
+
+    Even a clean design runs into small real-world issues.
+
+    ### SSH timed out on mobile data
+
+    SSH worked on Wi-Fi but timed out over a phone's mobile data (IPv6). Opening ports 20001–20100 in `ip6tables` on Oracle and adding IPv6 routing plus `::/0` TCP/UDP 1024–65535 rules to the VCN security list fixed it.
+
+    ### The wildcard certificate
+
+    The `*.cloud.opencard.uk` certificate was issued via DNS-01 using manual TXT records because there was no Cloudflare API token at the time. It is valid until March 2027, and we plan to switch to automatic renewal with an API token before then.
+
+    ### Bridge IP changes after reboot
+
+    The Docker bridge address flips between `.2` and `.3` across reboots. The agent now re-synchronises nginx upstreams and `tc` automatically, so it is no longer a manual concern.
+
+    ### The home PC rebooted
+
+    A console interrupt once rebooted the home server. Because the control plane and status page live on Oracle and Workers, we could immediately see what happened, and `unless-stopped` brought the containers back automatically.
+
+    ## Why not all-cloud or all-home?
+
+    **All-cloud** would mean renting a VM with 12 GB of RAM and dedicated CPU every month — expensive for a student, and free tiers do not provide enough to host user containers.
+
+    **All-home** would mean putting the home IP in DNS and opening ports through the router. A changed public IP breaks access, a blackout or ISP problem takes down the whole platform, and the security exposure grows.
+
+    Combining the two puts the **stable entry point and control plane on Oracle** and the **cheap compute and storage at home**. That is how a free container cloud can exist without a large budget.
+
+    ## Design principles
+
+    1. Separate the control plane from compute so one failure does not stop the other.
+    2. Never publish the home IP in DNS; inbound traffic only arrives through Cloudflare and the Oracle relay.
+    3. Isolate container outbound traffic through WARP.
+    4. Check liveness twice: heartbeat from the inside, status page from the outside.
+    5. Recover automatically after power loss or reboots without human action.
+
+    ## What comes next
+
+    Automatic certificate renewal (Cloudflare API token), regular backups of home-server configuration and data, and load planning around the Oracle VM's burst CPU limits are still open. The goal is to keep this combined structure while reducing each layer's weaknesses one at a time.

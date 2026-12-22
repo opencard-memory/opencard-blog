@@ -1,0 +1,134 @@
+slug: opencard-2026-year-in-review
+date: "2026-12-22T10:00:00+09:00"
+category: recap
+tags:
+  - retrospective
+  - "2026"
+  - milestones
+  - opencard-web-cloud
+  - opencard-one
+featured: true
+accent: indigo
+title:
+  ko: "OpenCard 2026년 개발 결산"
+  en: "OpenCard 2026: Year in Review"
+summary:
+  ko: |
+    오픈 프로토콜에서 무료 컨테이너 클라우드, 통합 계정, 개발자 포털과 안드로이드 개방성 모니터까지 — 2026년 OpenCard가 걸어온 길과 숫자, 그리고 2027년의 목표를 돌아봅니다.
+  en: |
+    From an open protocol to free container cloud, unified accounts, developer tools and an Android openness monitor — a look at OpenCard's 2026, the numbers behind it, and goals for 2027.
+body:
+  ko: |
+    ## 2026년 한 해를 돌아보며
+
+    2026년 OpenCard는 아이디어를 실제로 동작하는 서비스로 바꾸는 데 집중한 한 해였습니다. 크게 보면 **오픈 프로토콜과 도구**, **홈서버 기반 클라우드**, **통합 계정**, **개방성**이라는 네 축으로 성장했습니다.
+
+    ## 12월, 가장 바빴던 달
+
+    한 해의 많은 변화가 12월에 집중됐습니다.
+
+    - **GitHub 공개 저장소**: 12월 6일 기준 공개 저장소 24개에서 시작해, 상태 페이지·서포트 포털·개발자 포털·계정 허브·이 블로그까지 저장소가 계속 늘었습니다. `ubuntu-to-alpine`, `wolremote`, `maintainfree`, `openpdf`, `pdftexteditor` 같은 오픈소스 도구도 함께 정비했습니다.
+    - **홈서버 정비**: Windows 11을 밀고 Ubuntu 24.04.5 LTS로 전환했습니다. 8,000원짜리 DDR3 두 개로 메모리를 12GB·1600MHz까지 올렸고, zram·earlyoom·하드웨어 워치독·`bbr+fq` 같은 최적화를 적용했습니다.
+    - **OpenCard Web Cloud 출시**: 홈서버를 컴퓨트 호스트로 삼아 무료 Alpine Linux 컨테이너 클라우드를 열었습니다. Nano 인스턴스는 0.1 OCPU, 256MB RAM, 1GB 디스크, 10Mbps, 트래픽 무제한입니다.
+    - **OpenCard One**: `account.opencard.uk`를 중심으로 서비스별 계정을 하나로 묶고, OAuth 2.0/OIDC 기반 통합 로그인과 자동 리다이렉트를 구축했습니다.
+    - **플랫폼 도구**: OpenCard API 콘솔·문서·Free/PAYG 요금제, 상태 페이지(`status.opencard.uk`), 서포트 포털(`support.opencard.uk`), 개발자 포털(`developers.opencard.uk`)이 문을 열었습니다.
+    - **안드로이드 개방성 모니터**: 구글 개발자 인증 정책 변화를 정리한 `keepfree.opencard.uk`를 만들었습니다.
+    - **지속가능성**: Buy Me a Coffee(`buymeacoffee.com/opencard`)와 GitHub Sponsors 신청으로 서버 전기·도메인 비용을 후원받을 수 있는 길을 열었습니다.
+
+    ## 숫자로 보는 2026
+
+    | 항목 | 2026년 모습 |
+    | --- | --- |
+    | 홈서버 CPU | Intel Core i3-4150 (4세대, 2코어 4스레드 3.5GHz) |
+    | 홈서버 메모리 | DDR3 12GB 1600MHz + zram |
+    | 홈서버 디스크 | 1TB HDD × 2 |
+    | 운영체제 | Ubuntu 24.04.5 LTS |
+    | 무료 인스턴스 | 0.1 OCPU · 256MB RAM · 1GB 디스크 · 10Mbps · Alpine Linux |
+    | 12월 21일 기준 Web Cloud | 가입자 3명 · 인스턴스 3대 (모두 실행 중) |
+    | API 서비스 | OpenCard Web Cloud, Seoul Metro TTS, Seoul Metro Screen, Message, 조이고뉴스 2, JEGA TV + OpenCard One OAuth |
+    | 블로그 | 초기 글 7편 · 한국어/영어 동시 지원 |
+
+    ## 잘한 것
+
+    - **작은 자원으로 끝까지 완성했다**: 10년 된 PC와 무료 티어만으로 실제 사용자가 로그인하고 컨테이너를 만들 수 있는 서비스를 공개했습니다.
+    - **문서와 약관을 챙겼다**: 모든 서비스에 이용약관과 개인정보처리방침을 추가하고, 한국어·영어 UI와 RSS·사이트맵을 갖췄습니다.
+    - **자동 복구 구조**: 재부팅과 일시 장애를 사람이 매번 고치지 않아도 서비스가 돌아오게 만들었습니다.
+    - **투명한 운영**: 상태 페이지와 장애 공지, 사과 메일을 운영의 일부로 두었습니다.
+
+    ## 아쉬웠던 것
+
+    - **단일 홈서버 의존**: 여전히 집의 전원과 회선에 컴퓨트가 묶여 있습니다. 상태 페이지로 알리기는 하지만 근본적인 이중화는 아직 없습니다.
+    - **미완 기능**: PAYG의 실제 결제 연동, Message API의 발송 엔드포인트, Zoho 메일 DKIM/DMARC, `*.cloud.opencard.uk` 인증서 자동 갱신은 다음 과제로 남아 있습니다.
+    - **250MB의 벽**: 256MB 메모리와 1GB 디스크는 작은 서비스에는 충분하지만, 무거운 런타임을 원하는 사용자에게는 아쉬울 수 있습니다.
+    - **한 번의 장애**: 콘솔 입력으로 홈서버가 재부팅돼 컨테이너가 잠시 멈춘 일이 있었습니다. 자동 복구와 공지로 마무리했지만, 같은 일이 반복되지 않도록 `ctrl-alt-del`을 마스크했습니다.
+
+    ## 2027년 목표
+
+    1. **안정성**: 설정·데이터 백업 자동화, 인증서 자동 갱신, 오라클 VM과 홈서버의 이중 점검.
+    2. **OpenCard One 완성도**: 외부 개발자를 위한 OAuth 문서·SDK 확장, 기존 계정 호환 정리.
+    3. **개발자 생태계**: API 사용량·요금제·문서를 더 다듬고, 무료로 시작해 부담 없이 확장할 수 있는 길 유지.
+    4. **개방성**: 안드로이드 개발자 인증 정책의 시행을 계속 지켜보고 `keepfree.opencard.uk`를 업데이트.
+    5. **블로그**: 이곳 `blog.opencard.uk`에 개발기와 운영 기록을 꾸준히 남기기.
+
+    ## 감사합니다
+
+    OpenCard를 써 주시고, 테스트해 주시고, 피드백과 후원으로 응원해 주신 모든 분께 감사드립니다. 2026년의 작은 서버 한 대가 2027년에는 조금 더 안정적이고 더 많은 사람에게 열린 플랫폼이 되도록 계속 다듬겠습니다.
+
+    RSS(`/rss.xml`)로 구독하시거나 GitHub의 `opencard-memory/opencard-blog`에서 새 글 소식을 받아 보실 수 있습니다.
+  en: |
+    ## Looking back at 2026
+
+    In 2026 OpenCard focused on turning ideas into services that actually run. Growth happened along four axes: **open protocols and tools**, **a home-server cloud**, **a unified account**, and **openness**.
+
+    ## December was the busiest month
+
+    Many of the year's changes landed in December.
+
+    - **GitHub**: we started December 6 with 24 public repositories and kept adding — a status page, support portal, developer portal, account hub and this blog. Open-source tools such as `ubuntu-to-alpine`, `wolremote`, `maintainfree`, `openpdf` and `pdftexteditor` were polished alongside them.
+    - **Home server refresh**: Windows 11 was replaced with Ubuntu 24.04.5 LTS. Two 8,000 KRW DDR3 sticks brought RAM to 12 GB at 1600 MHz, and zram, earlyoom, a hardware watchdog and `bbr+fq` were tuned in.
+    - **OpenCard Web Cloud launch**: the home server became the compute host for a free Alpine Linux container cloud. Nano instances get 0.1 OCPU, 256 MB RAM, 1 GB disk, 10 Mbps and unmetered traffic.
+    - **OpenCard One**: per-service accounts were unified behind `account.opencard.uk`, with OAuth 2.0/OIDC login and automatic redirect back to each service.
+    - **Platform tools**: the OpenCard API console, docs and Free/PAYG plans, plus the status page (`status.opencard.uk`), support portal (`support.opencard.uk`) and developer portal (`developers.opencard.uk`) opened.
+    - **Android openness monitor**: `keepfree.opencard.uk` was published to track Google's developer verification policy.
+    - **Sustainability**: Buy Me a Coffee (`buymeacoffee.com/opencard`) and a GitHub Sponsors application opened a way to help with power and domain costs.
+
+    ## 2026 in numbers
+
+    | Item | 2026 |
+    | --- | --- |
+    | Home server CPU | Intel Core i3-4150 (4th gen, 2 cores / 4 threads, 3.5 GHz) |
+    | Home server memory | DDR3 12 GB 1600 MHz + zram |
+    | Home server disks | 2 × 1 TB HDD |
+    | OS | Ubuntu 24.04.5 LTS |
+    | Free instance | 0.1 OCPU · 256 MB RAM · 1 GB disk · 10 Mbps · Alpine Linux |
+    | Web Cloud on Dec 21 | 3 users · 3 instances (all running) |
+    | API services | OpenCard Web Cloud, Seoul Metro TTS, Seoul Metro Screen, Message, 조이고뉴스 2, JEGA TV + OpenCard One OAuth |
+    | Blog | 7 launch posts · Korean and English |
+
+    ## What went well
+
+    - **We shipped with small resources**: a ten-year-old PC and free tiers were enough to publish a service where real users sign in and create containers.
+    - **Docs and legal pages**: every service gained terms of service and a privacy policy, and the sites ship Korean/English UI, RSS and sitemaps.
+    - **Self-healing**: reboots and brief failures recover without manual work each time.
+    - **Transparent operation**: the status page, incident notices and apology emails are part of how the platform is run.
+
+    ## What fell short
+
+    - **Single home server**: compute still depends on home power and internet. The status page tells users what is happening, but true redundancy is not there yet.
+    - **Unfinished items**: real PAYG payment integration, the Message API send endpoint, Zoho DKIM/DMARC and automatic renewal for `*.cloud.opencard.uk` remain on the list.
+    - **The 256 MB wall**: 256 MB RAM and 1 GB disk are plenty for small services, but tight for heavy runtimes.
+    - **One outage**: a console input rebooted the home server and briefly stopped containers. Auto-recovery and a notice resolved it, and `ctrl-alt-del` was masked so it cannot repeat the same way.
+
+    ## Goals for 2027
+
+    1. **Reliability**: automated config/data backups, automatic certificate renewal, dual checks between the Oracle VM and home server.
+    2. **OpenCard One maturity**: more OAuth documentation and SDKs for external developers, cleaner legacy-account compatibility.
+    3. **Developer ecosystem**: refine API usage, plans and docs, and keep an easy path from free to larger use.
+    4. **Openness**: keep watching Android developer verification and update `keepfree.opencard.uk`.
+    5. **Blog**: publish development notes and operations lessons regularly here at `blog.opencard.uk`.
+
+    ## Thank you
+
+    Thank you to everyone who uses OpenCard, tests it, and supports it with feedback and donations. One small server in 2026 will keep becoming a more stable and more open platform in 2027.
+
+    You can subscribe via RSS (`/rss.xml`) or follow the source at `opencard-memory/opencard-blog` on GitHub.
