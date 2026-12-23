@@ -941,6 +941,7 @@ def build_home_html(lang: str, posts: list[dict], taxonomy: dict, build_ver: str
 </main>
 {footer}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/maint.js" defer></script>
 </body>
 </html>
 """
@@ -1143,6 +1144,7 @@ def build_post_html(post: dict, lang: str, posts: list[dict], taxonomy: dict) ->
 </main>
 {footer}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/maint.js" defer></script>
 </body>
 </html>
 """

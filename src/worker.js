@@ -24,7 +24,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' https://static.cloudflareinsights.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://cloudflareinsights.com",
+  "connect-src 'self' https://koreabrawl.duckdns.org https://cloudflareinsights.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
