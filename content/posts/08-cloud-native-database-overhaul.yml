@@ -1,0 +1,329 @@
+slug: cloud-native-database-overhaul
+date: "2026-12-23T15:00:00+09:00"
+category: infra
+tags:
+  - mysql
+  - oracle-cloud
+  - cloudflare
+  - security
+  - operations
+  - free-tier
+featured: false
+accent: rose
+title:
+  ko: "홈서버에서 클라우드 네이티브로: 무중단 DB 이전과 보안 대개편"
+  en: "From Home Server to Cloud-Native: A Zero-Downtime Database Overhaul"
+summary:
+  ko: |
+    OpenCard One 인증 DB를 Oracle MySQL HeatWave로 무중단 이전하고, Upstash Redis로 Cloudflare KV 쓰기를 분산하며, Firestore를 MySQL 백엔드로 옮겨 옛 데이터를 잠갔습니다. 매일 두 곳에 쌓이는 이중 자동 백업과 Tailscale 사설망까지 — 2026년 12월 23일 하루 동안 진행한 인프라·보안 대개편 기록입니다.
+  en: |
+    Moving the OpenCard One auth database to Oracle MySQL HeatWave with zero downtime, offloading Cloudflare KV writes to Upstash Redis, migrating Firestore to a MySQL backend and locking the old data, plus dual daily backups and a Tailscale private mesh — the infrastructure and security overhaul completed on December 23, 2026.
+body:
+  ko: |
+    ## 하루 만에 바뀐 다섯 가지
+
+    2026년 12월 23일, OpenCard 인프라의 뼈대를 하루 만에 크게 손봤습니다. 인증 데이터베이스를 홈서버에서 클라우드로 옮기고, 엣지 캐시의 쓰기 병목을 분산하고, 커뮤니티 서비스의 백엔드를 MySQL로 통일하고, 자동 백업과 사설망을 새로 붙였습니다.
+
+    - **OpenCard One 인증 DB**: 홈서버 MySQL에서 Oracle MySQL HeatWave Always Free로 무중단 이전
+    - **엣지 캐시**: Upstash Redis 도입과 Cloudflare KV 쓰기 최적화
+    - **커뮤니티 백엔드**: 조이고뉴스 2·JEGA TV·OpenCard Message를 Firestore에서 `api.opencard.uk` + MySQL로 전환
+    - **백업**: Oracle Object Storage와 Backblaze B2로 매일 새벽 이중 자동 백업
+    - **운영·보안**: Tailscale 사설망, 전 서비스 통합 점검 모드, 상태 페이지 서버 렌더링
+
+    이번 개편에 새로 지출한 비용은 0원입니다. 하루 종일 이어진 이 작업은 모두 무료 티어 위에서 이뤄졌습니다.
+
+    ## 왜 대개편이 필요했나
+
+    작은 인프라도 사용자가 늘고 서비스가 붙으면 약한 고리가 드러납니다. 이번 개편은 기존 구조에 쌓인 세 가지 압박을 풀기 위해 시작했습니다.
+
+    첫째, **로그인이 홈서버에 묶여 있었습니다.** OpenCard One의 인증 데이터베이스 `opencard_one`은 홈서버의 MySQL 8.0에, 제어 평면은 오라클 클라우드의 무료 VM에 있었습니다. 둘은 SSH 터널로 이어져 있었기 때문에 홈서버를 재부팅하거나 점검하면 로그인과 주요 웹 서비스가 함께 멈췄습니다. 게다가 쿼리 한 번마다 터널을 왕복해야 해서, 커넥션 풀에서 50번 쿼리한 평균 시간이 약 40ms, 새 연결 뒤 세 번 쿼리는 약 400ms에 달했습니다.
+
+    둘째, **브라우저가 데이터베이스를 직접 불렀습니다.** 조이고뉴스 2, JEGA TV, OpenCard Message는 브라우저에서 Firebase Firestore를 직접 호출했습니다. 공개 웹 API 키만으로 일부 컬렉션을 인증 없이 읽을 수 있는 규칙 상태라, 회원 문서 같은 데이터가 외부에 열려 있을 수 있는 구조였습니다.
+
+    셋째, **Cloudflare KV의 일일 쓰기 한도가 빡빡했습니다.** Workers KV 무료 플랜은 하루에 1,000번까지 쓸 수 있습니다. 그런데 `status.opencard.uk`의 5분 주기 상태 점검이 매번 KV에 쓰면서 하루 288회를 혼자서 쓰고 있었고, 12월 22일(UTC) 계정 전체 KV 쓰기는 935회로 일일 한도의 90% 알림에 닿았습니다.
+
+    ## 1. OpenCard One, 무중단으로 클라우드 DB에 올리다
+
+    선택한 대상은 오라클 클라우드의 **MySQL HeatWave Always Free**입니다. 신용카드 없이 쓸 수 있는 상시 무료 관리형 MySQL 8 호환 데이터베이스로, 50GB 데이터와 50GB 백업을 함께 제공합니다.
+
+    | 항목 | 사양 |
+    | --- | --- |
+    | 서비스 | Oracle MySQL HeatWave Always Free |
+    | 컴퓨트 | 1 ECPU · 8GiB 메모리 |
+    | 스토리지 | 50GB 데이터 + 50GB 백업 |
+    | 네트워크 | 오사카 리전 사설 IP 전용 (공인 IP 없음) |
+    | 비용 | 0원 (Always Free) |
+
+    제어 평면 VM과 같은 오사카 리전에 만들어 사설망으로 바로 연결했습니다. 홈서버까지 SSH 터널을 왕복하던 경로가 사라졌고, 데이터베이스에는 공인 IP가 아예 없습니다. 12월 22일에 소개한 [OpenCard One 통합 계정](/posts/opencard-one-unified-account/)이 쓰던 SSH 터널 구조도 이번 이전으로 역사 속으로 사라졌습니다.
+
+    ### 9초의 중단, 22개 테이블 무결성 검증
+
+    이전은 12월 23일 14시 17분(KST)에 진행했습니다. 먼저 제어 평면 서비스를 멈춰 쓰기를 끝내고 `mysqldump`로 일관된 스냅샷을 떴습니다. HeatWave에 적재하는 데는 약 1.75초가 걸렸고, 곧바로 22개 테이블의 행 수와 `CHECKSUM TABLE` 값을 원본과 대조해 305행 전부가 일치하는 것을 확인했습니다. 그리고 앱의 DB 접속 설정만 HeatWave로 바꾸고 서비스를 다시 켰습니다. 실제 중단 시간은 약 9초였습니다.
+
+    전환 뒤에는 헬스 체크가 `db: mysql`을 반환하는지, OAuth 인가·토큰·introspect 경로가 정상인지, 서비스 저널에 오류가 없는지까지 확인했습니다. 이전이 끝난 뒤 제어 평면의 SSH 터널 서비스와 홈서버의 구 데이터베이스를 정리하고 홈서버 MySQL을 멈췄습니다. 롤백용 덤프와 이전 설정 백업도 남겨 두었습니다.
+
+    ### 19~65배 빨라진 내부 쿼리
+
+    전환 직후 같은 `mysql2` 설정으로 직접 측정한 결과입니다.
+
+    | 측정 항목 | 홈서버 SSH 터널 | HeatWave | 개선 |
+    | --- | --- | --- | --- |
+    | 커넥션 풀 50회 쿼리 평균 | 40.07ms | 2.11ms | 약 19배 |
+    | 새 연결 + 쿼리 3회 평균 | 403.3ms | 6.2ms | 약 65배 |
+    | `POST /api/one/introspect` 중앙값 | 225.5ms | 176.6ms | DB 조회 개선 |
+    | `GET /oauth/authorize` 중앙값 | 224.5ms | 184.2ms | DB 조회 개선 |
+
+    Cloudflare를 거쳐 들어오는 외부 요청은 사용자 네트워크와 엣지 처리 시간이 대부분을 차지해 개선 폭이 작지만, DB를 실제로 조회하는 경로에서는 차이가 분명했습니다. 상태 페이지의 OpenCard One 모니터 응답 시간도 전환 전 865ms에서 전환 후 687~746ms로 낮아졌습니다. 이제 홈서버가 재부팅되거나 점검에 들어가도 OpenCard One 로그인과 계정 서비스는 영향을 받지 않습니다.
+
+    ## 2. Upstash Redis와 Cloudflare KV 쓰기 최적화
+
+    5분마다 상태를 점검하는 것 자체는 그대로 두되, 상태가 변했을 때·장애가 생기거나 복구됐을 때·날짜가 바뀔 때·관리자가 수동 점검을 실행했을 때·6시간 주기 백업일 때만 KV에 쓰도록 먼저 바꿨습니다. 이 한 번의 수정으로 `status.opencard.uk`의 하루 KV 쓰기는 288회에서 약 48회로, 약 83% 줄었습니다.
+
+    ### Upstash Redis 역할 분담
+
+    여기에 **Upstash Redis Free**를 더했습니다. 250MB 저장공간, 월 50만 커맨드, 10GB 대역폭을 신용카드 없이 제공하고 REST API를 지원해 Cloudflare Workers에서 바로 호출할 수 있습니다. 도쿄 리전에 만든 `opencard-edge` 인스턴스를 세 Worker가 나눠 씁니다.
+
+    | 서비스 | Redis가 맡는 일 | Workers KV에 남는 일 |
+    | --- | --- | --- |
+    | `status.opencard.uk` | 5분마다 갱신되는 최신 상태 핫 캐시 | 장애·점검 이력 90일 영구 저장, 6시간 백업 |
+    | `go.opencard.uk` | 리다이렉트마다 클릭 수 증가, 단축 생성·관리자 로그인 실패 Rate Limit | 링크 정의, 100클릭마다 합산한 누적 클릭 수 |
+    | `paste.opencard.uk` | 1회 열람 원자적 잠금, 생성·비밀번호 해제 Rate Limit | 페이스트 본문과 만료 |
+
+    - **`status`**: 5분 Cron은 Redis에만 핫 상태를 쓰고, KV는 장애·날짜 경계·관리자 수동 점검·6시간 백업 때만 갱신합니다. 화면과 API는 Redis를 먼저 읽고 없으면 KV로 폴백합니다.
+    - **`go`**: 리다이렉트마다 Redis에서 `INCR`로 클릭을 세어 리다이렉트당 KV 쓰기를 0회로 만들었습니다. 조회할 때는 KV의 기준값과 Redis의 델타를 합산하고, 100클릭마다 또는 링크를 수정할 때 KV에 접어 넣습니다.
+    - **`paste`**: 1회 열람은 Redis의 `SET NX EX`로 원자적 소유권을 먼저 얻은 요청만 내용을 받습니다. 동시에 두 요청이 들어와도 정확히 한 건만 성공하고, 나머지는 `410 already_burned`를 받습니다. `/raw`의 `HEAD` 요청은 내용을 소모하지 않습니다.
+
+    세 Worker 모두 Upstash가 설정되지 않았거나 오류를 내면 기존 KV 방식으로 자동 폴백합니다. 캐시가 멈춰도 기능이 함께 멈추지 않도록 한 설계입니다.
+
+    전환 후 12월 23일 05:10(UTC) 기준 계정 전체 KV 쓰기는 `status` 25회, `go` 65회, `paste` 7회로 합계 97회, 한도의 9.7%였습니다. `go`의 65회에는 배포 시 공식 링크 시드와 검증용 테스트가 포함돼 있고, 평시 `status`의 KV 쓰기는 하루 6회 안팎으로 예상됩니다. 로컬 단위 테스트 93개와 라이브 E2E 46개 검증도 모두 통과했습니다.
+
+    ## 3. 조이고뉴스 2·JEGA TV·OpenCard Message를 MySQL로
+
+    ### api.opencard.uk + HeatWave 구조
+
+    세 서비스의 브라우저 직접 Firestore 호출을 모두 걷어냈습니다. 새 경로는 **브라우저 → `api.opencard.uk` → 오라클 클라우드 제어 평면 → HeatWave MySQL**입니다. `api.opencard.uk`는 Cloudflare Worker가 제어 평면으로 중계하고, 제어 평면의 Node.js API만 사설망으로 HeatWave에 접속합니다. 브라우저는 더 이상 데이터베이스 주소도, Firebase 설정도 알지 못합니다.
+
+    - **인증**: OpenCard One OAuth 2.0 + PKCE로 로그인하고, API는 서비스별 세션 토큰을 발급합니다. 로그인하지 않은 쓰기는 401, 작성자가 아닌 사용자의 수정·삭제는 403입니다.
+    - **실시간 기능**: Firestore의 `onSnapshot`은 폴링으로 대체했습니다. 댓글·답글은 5초, Message 대화는 3초 간격입니다.
+    - **데이터 이전**: 옛 Firestore의 문서 56건(회원 15·뉴스 14·댓글 18·답글 1·JEGA TV 채널 8)을 MySQL에 옮기고 행별 MD5를 대조해 100% 일치를 확인했습니다. 문서 ID를 그대로 보존해 OpenCard One 연동이 깨지지 않게 했습니다.
+    - **새 데이터베이스**: `opencard_joygonews`(6개 테이블·48행), `opencard_jegatv`(1개 테이블·8행), `opencard_message`(6개 빈 테이블). Message는 기존 데이터를 이관하지 않고 새 MySQL에서 새로 시작합니다.
+
+    JEGA TV의 라이브 채널 등록·수정·삭제는 모두 OpenCard One 로그인을 요구하도록 통일했습니다. 새로 등록한 채널은 등록한 사용자만 관리할 수 있고, 예전에 등록된 채널 8개는 로그인한 OpenCard One 사용자가 관리할 수 있습니다. 라이브 페이지에는 로그인 안내 배너와 버튼을 넣었고, 남아 있던 Firebase Analytics도 제거했습니다. PC·모바일 조이고뉴스의 기사 상세 로그인 경로도 모두 OpenCard One으로 하나가 됐습니다.
+
+    ### 옛 Firestore 삭제와 규칙 잠금
+
+    전환이 끝난 뒤 옛 Firestore의 56건을 모두 삭제했습니다. 56건 모두 삭제에 성공했고, 삭제 후 남은 문서는 0건이었습니다. 보안 규칙은 모든 읽기·쓰기를 거부하는 `allow read, write: if false;`로 잠갔고, 외부에서 공개 API 키로 무인증 REST 읽기를 시도하면 `403 PERMISSION_DENIED`가 돌아옵니다. Firebase Auth의 18개 계정(Google 17·익명 1)은 그대로 두었고, 이번 대상이 아닌 다른 프로젝트도 건드리지 않았습니다.
+
+    라이브 검증은 API E2E 58개와 OAuth PKCE 토큰 교환 12개가 모두 통과했습니다. PC·모바일에서 뉴스 14건, JEGA TV 채널 8개, Message의 OpenCard One 전용 로그인 화면이 정상 동작했고, 네 저장소의 약관·개인정보처리방침도 데이터 저장 위치를 HeatWave MySQL로 정정했습니다(시행일 2026-12-23).
+
+    ## 4. 매일 새벽 두 곳으로 — 이중 자동 백업
+
+    DB를 클라우드로 옮겼으니 백업도 자동화했습니다. 매일 새벽 4시 15분(KST)에 제어 평면 VM의 systemd 타이머가 HeatWave의 모든 사용자 DB를 찾아 `mysqldump --single-transaction`으로 덤프하고 `gzip -9`로 압축한 뒤, 두 곳에 동시에 올립니다.
+
+    | 백업 | 저장소 | 보관 |
+    | --- | --- | --- |
+    | 주 백업 | Oracle Object Storage (오사카 리전, 비공개 버킷) | 30일 뒤 자동 삭제 |
+    | 예비 백업 | Backblaze B2 (비공개 버킷, S3 호환) | 30일 만료 + 이전 버전 1일 |
+
+    객체 경로는 `YYYY-MM-DD/<db>.sql.gz`입니다. 두 저장소에 올린 뒤 크기를 `HEAD`로 확인하고 로컬 임시 파일을 바로 지웁니다. 백업에는 전체 권한 대신 덤프에 필요한 최소 권한만 가진 전용 계정을 따로 썼습니다.
+
+    첫 정규 백업은 12월 23일 05:37(UTC)에 8.89초 만에 끝났고, 당시 HeatWave에 있던 4개 DB(`opencard_one` 22개 테이블, `opencard_joygonews` 6개, `opencard_message` 6개, `opencard_jegatv` 1개)가 한 번에 백업됐습니다. 두 저장소에서 각각 내려받아 크기와 SHA-256이 서로 같은지, gzip이 정상 해제되는지, `CREATE TABLE` 개수가 원래 테이블 수와 맞는지, `Dump completed` 마커와 utf8mb4 문자셋이 들어 있는지까지 확인했습니다. 실제 MySQL에 다시 적재하는 복원 리허설은 다음 과제로 남겼습니다.
+
+    ## 5. Tailscale 사설망으로 DB 관리 경로 보호
+
+    HeatWave가 사설 IP만 가지므로 관리자도 공인 인터넷에서 직접 MySQL에 붙을 수 없습니다. 그렇다고 3306 포트를 어디론가 열어 두고 싶지도 않았습니다.
+
+    그래서 **Tailscale**로 오라클 클라우드 제어 평면 VM, 홈서버, 관리자 휴대폰을 하나의 사설망으로 묶었습니다. WireGuard 기반 메시 네트워크라 두 서버는 중계 없이 직접 연결되고, 왕복 지연은 35~37ms입니다. 제어 평면 VM은 HeatWave의 사설 IP 하나(`/32`)만 서브넷 라우트로 광고하고 관리자 콘솔에서 승인했습니다. 홈서버는 라우트를 받지 않도록 두고 `tailscale0` 인터페이스만 방화벽에 허용해 기존 공개 접근 경로를 그대로 유지했습니다.
+
+    이제 관리자는 휴대폰에서 Tailscale을 켜는 것만으로 공개 포트를 열지 않고 HeatWave 사설망에 접속할 수 있습니다. DB는 계속 공인 인터넷에 노출되지 않습니다.
+
+    ## 6. 점검 모드 통합 제어와 상태 페이지 SSR
+
+    곁들여 운영 도구 두 가지도 손봤습니다.
+
+    - **전 서비스 점검 모드**: `www.opencard.uk/admin` 어드민 콘솔에 **점검 모드** 탭을 추가했습니다. 전체 켜기·끄기와 22개 서비스별 개별 제어, 한국어·영어 제목과 문구, 예정 복구 시각(KST)을 한 곳에서 정합니다. 각 서비스 페이지에 넣은 `/maint.js` 오버레이가 공개 점검 API를 60초마다(표시 중에는 15초마다) 확인하고, 점검 중이면 전체 화면 안내를 띄웁니다. API에 닿지 않으면 정상 화면을 보여 주는 fail-open 방식이고, `/admin`과 헬스 체크는 항상 예외입니다. Cloudflare Workers로 만든 블로그·개발자·서포트·단축링크·페이스트까지 22개 서비스가 모두 적용됐습니다.
+    - **`status.opencard.uk` 서버 렌더링**: 초기 HTML이 500자 남짓한 "불러오는 중" 플레이스홀더뿐이라 Google Search Console 실시간 테스트에서 Soft 404로 거부됐습니다. 이제 Worker가 KV 상태를 읽어 초기 HTML에 **전체 상태·마지막 확인 시각·90일 가동률·평균 응답·21개 서비스 표·정기 점검 일정·장애 이력**을 서버에서 렌더링합니다. 가시 텍스트는 535자에서 3,234자로 늘었고, JavaScript를 꺼도 내용이 그대로 보입니다. SSR에 실패하면 정적 HTML로 안전하게 폴백합니다.
+
+    ## 오늘의 개편 한눈에
+
+    | 영역 | 이전 | 이후 | 결과 |
+    | --- | --- | --- | --- |
+    | 인증 DB | 홈서버 MySQL + SSH 터널 | Oracle MySQL HeatWave Always Free | 중단 약 9초 · 내부 쿼리 19~65배 · 홈서버 재부팅 무영향 |
+    | 엣지 캐시 | Cloudflare KV 단일 | Upstash Redis + KV 역할 분담 | 5분 점검 KV 쓰기 0회 · 당일 KV 97/1,000 |
+    | 커뮤니티 DB | 브라우저 → Firestore 직접 | `api.opencard.uk` → HeatWave MySQL | 56건 이전 · 옛 데이터 삭제·규칙 잠금 |
+    | 백업 | 수동 백업 없음 | Oracle Object Storage + Backblaze B2 | 4개 DB · SHA-256 일치 · 30일 보관 |
+    | 관리망 | 공개 SSH·터널 | Tailscale 사설망 + 서브넷 라우트 | DB 3306 비공개 유지 |
+    | 운영 도구 | 서비스별 수동 점검 | 통합 점검 모드 + 상태 페이지 SSR | 22개 서비스 · 가시 텍스트 6배 |
+
+    ## 무료 티어만으로 만든 0원 스택
+
+    | 구성 요소 | 무료 제공량 |
+    | --- | --- |
+    | Oracle MySQL HeatWave Always Free | 1 ECPU · 8GiB · 50GB 데이터 + 50GB 백업 |
+    | Upstash Redis Free | 250MB · 월 50만 커맨드 · 10GB 대역폭 |
+    | Oracle Object Storage | 20GiB |
+    | Backblaze B2 | 10GB |
+    | Cloudflare Workers · KV · Pages | 무료 티어 |
+    | Tailscale | 개인 무료 플랜 |
+
+    2026년 12월 23일의 개편에 새로 든 돈은 0원입니다. 값비싼 장비를 사는 대신, 어디에 무엇을 두고 어디서 무엇을 지킬지만 다시 정했을 뿐입니다.
+
+    ## 마치며
+
+    오늘의 작업으로 로그인은 홈서버 전원과 회선에서 떨어졌고, 엣지 쓰기 한도는 여유를 되찾았고, 커뮤니티 데이터는 인증된 API 뒤로 들어갔습니다. 남은 과제는 백업의 실제 복원 리허설, 새로 만드는 서비스도 같은 구조 위에 올리는 일, 그리고 이 구조를 계속 지켜보는 일입니다.
+
+    관련 글로는 [OpenCard One 통합 계정 개발기](/posts/opencard-one-unified-account/)와 [Oracle Cloud와 홈서버를 결합한 이유](/posts/oracle-cloud-and-home-server/)가 있습니다. 새 글은 RSS(`/rss.xml`)로 구독하실 수 있습니다.
+  en: |
+    ## Five changes in a single day
+
+    On December 23, 2026, OpenCard reworked the core of its infrastructure in one day. We moved the identity database from the home server to the cloud, spread out the edge-cache write bottleneck, unified the community services' backend on MySQL, and added automated backups and a private network.
+
+    - **OpenCard One auth DB**: zero-downtime move from home-server MySQL to Oracle MySQL HeatWave Always Free
+    - **Edge cache**: Upstash Redis introduced and Cloudflare KV writes optimized
+    - **Community backend**: 조이고뉴스 2, JEGA TV and OpenCard Message moved from Firestore to `api.opencard.uk` + MySQL
+    - **Backups**: dual daily automated backups to Oracle Object Storage and Backblaze B2
+    - **Operations and security**: a Tailscale private mesh, unified maintenance mode and a server-rendered status page
+
+    The new spend was zero. The whole overhaul runs on free tiers.
+
+    ## Why the overhaul was needed
+
+    Even a small infrastructure shows its weak points once users and services pile up. This overhaul started from three pressures that had built up in the old setup.
+
+    First, **sign-in was tied to the home server**. OpenCard One's identity database `opencard_one` lived in MySQL 8.0 on the home server, while the control plane ran on a free Oracle Cloud VM. The two were linked by an SSH tunnel, so rebooting or maintaining the home server stopped sign-in and the main web services along with it. Every query also had to make a round trip through the tunnel: 50 pooled queries averaged about 40 ms, and a new connection plus three queries took about 400 ms.
+
+    Second, **browsers talked to the database directly**. 조이고뉴스 2, JEGA TV and OpenCard Message called Firebase Firestore straight from the browser. Their rules allowed some collections to be read without authentication using only the public web API key, which meant data such as member documents could be exposed to the outside.
+
+    Third, **the daily Cloudflare KV write limit was tight**. Workers KV on the free plan allows 1,000 writes per day. The 5-minute status check on `status.opencard.uk` wrote to KV on every run, 288 times a day by itself, and on December 22 (UTC) total account KV writes reached 935 — the 90% alert for the daily limit.
+
+    ## 1. Moving OpenCard One to the cloud without downtime
+
+    The destination was Oracle Cloud's **MySQL HeatWave Always Free**: an always-free managed MySQL 8-compatible database with 50 GB of data and 50 GB of backup, requiring no credit card.
+
+    | Item | Spec |
+    | --- | --- |
+    | Service | Oracle MySQL HeatWave Always Free |
+    | Compute | 1 ECPU · 8 GiB RAM |
+    | Storage | 50 GB data + 50 GB backup |
+    | Network | Private IP only, Osaka region (no public IP) |
+    | Cost | $0 (Always Free) |
+
+    We created it in the same Osaka region as the control-plane VM and connected it over the private network. The SSH-tunnel round trip to the home server is gone, and the database has no public IP at all. The SSH-tunnel setup behind [OpenCard One's unified account](/posts/opencard-one-unified-account/) also became history with this move.
+
+    ### Nine seconds of downtime, 22 tables verified
+
+    The cutover ran on December 23 at 14:17 KST. We stopped the control-plane service to end writes and took a consistent snapshot with `mysqldump`. Loading it into HeatWave took about 1.75 seconds; we immediately compared row counts and `CHECKSUM TABLE` values for all 22 tables and matched all 305 rows. Then we changed only the app's database settings to point at HeatWave and started the service again. The actual interruption was about nine seconds.
+
+    After the switch we confirmed that the health check returns `db: mysql`, that the OAuth authorize, token and introspect paths work, and that the service journal has no errors. Once the move was done, we removed the SSH tunnel service on the control plane and the old databases on the home server, and stopped the home-server MySQL. Rollback dumps and a backup of the previous configuration were kept.
+
+    ### Internal queries 19–65× faster
+
+    Measured right after the switch with the same `mysql2` settings:
+
+    | Measurement | Home-server SSH tunnel | HeatWave | Improvement |
+    | --- | --- | --- | --- |
+    | Average of 50 pooled queries | 40.07 ms | 2.11 ms | ~19× |
+    | New connection + 3 queries | 403.3 ms | 6.2 ms | ~65× |
+    | `POST /api/one/introspect` median | 225.5 ms | 176.6 ms | faster DB lookups |
+    | `GET /oauth/authorize` median | 224.5 ms | 184.2 ms | faster DB lookups |
+
+    For requests arriving from outside through Cloudflare, user network and edge processing dominate, so the external gain is smaller; on paths that actually hit the database, the difference was clear. The OpenCard One monitor on the status page also went from 865 ms before the move to 687–746 ms after it. If the home server reboots or goes into maintenance now, OpenCard One sign-in and account services are unaffected.
+
+    ## 2. Upstash Redis and Cloudflare KV write optimization
+
+    We kept the 5-minute status check but first made KV writes happen only when the state changes, when an incident opens or recovers, at the date boundary, for a manual admin check, or for the 6-hour backup. That one change cut `status.opencard.uk` from 288 KV writes a day to about 48 — roughly 83% less.
+
+    ### Upstash Redis with a clear division of labour
+
+    Then we added **Upstash Redis Free**: 250 MB of storage, 500k commands per month and 10 GB of bandwidth, no credit card, with a REST API that Cloudflare Workers can call directly. The `opencard-edge` instance in the Tokyo region is shared by three Workers.
+
+    | Service | Redis handles | Workers KV keeps |
+    | --- | --- | --- |
+    | `status.opencard.uk` | Hot cache of the latest state, refreshed every 5 minutes | Durable 90-day incident/maintenance history, 6-hour backup |
+    | `go.opencard.uk` | Click counter on every redirect, rate limits for link creation and admin login failures | Link definitions, accumulated clicks folded in every 100 clicks |
+    | `paste.opencard.uk` | Atomic lock for one-time viewing, rate limits for creation and password unlock | Paste body and expiry |
+
+    - **`status`**: the 5-minute cron writes the hot state only to Redis; KV is updated on incidents, date boundaries, manual admin checks and the 6-hour backup. Pages and the API read Redis first and fall back to KV.
+    - **`go`**: each redirect increments a Redis counter with `INCR`, so KV writes per redirect are zero. Reads combine the KV baseline with the Redis delta, which is folded into KV every 100 clicks or when a link is edited.
+    - **`paste`**: for one-time viewing, only the request that wins `SET NX EX` in Redis receives the content. Even if two requests arrive at once, exactly one succeeds and the other gets `410 already_burned`. A `HEAD` to `/raw` does not consume the paste.
+
+    If Upstash is not configured or returns an error, all three Workers fall back to the previous KV behaviour automatically, so a cache failure does not stop the feature.
+
+    As of 05:10 UTC on December 23, account-wide KV writes were 25 for `status`, 65 for `go` and 7 for `paste` — 97 total, or 9.7% of the daily limit. The `go` count includes official-link seeding at deploy time and verification tests; in steady state `status` is expected to use about six KV writes a day. All 93 local unit checks and 46 live E2E checks passed.
+
+    ## 3. 조이고뉴스 2, JEGA TV and OpenCard Message on MySQL
+
+    ### The api.opencard.uk + HeatWave architecture
+
+    We removed direct Firestore calls from the browser in all three services. The new path is **browser → `api.opencard.uk` → Oracle Cloud control plane → HeatWave MySQL**. A Cloudflare Worker relays `api.opencard.uk` to the control plane, and only the control plane's Node.js API connects to HeatWave over the private network. The browser no longer knows a database address or any Firebase configuration.
+
+    - **Authentication**: sign-in uses OpenCard One OAuth 2.0 + PKCE, and the API issues a per-service session token. Unauthenticated writes return 401; edits or deletes by anyone other than the author return 403.
+    - **Realtime**: Firestore `onSnapshot` was replaced with polling — every 5 seconds for comments and replies, every 3 seconds for Message conversations.
+    - **Data migration**: 56 documents from the old Firestore (15 members, 14 news items, 18 comments, 1 reply, 8 JEGA TV channels) were moved into MySQL and checked row by row with MD5 for a 100% match. Document IDs were preserved so OpenCard One links stay intact.
+    - **New databases**: `opencard_joygonews` (6 tables, 48 rows), `opencard_jegatv` (1 table, 8 rows) and `opencard_message` (6 empty tables). Message starts fresh on MySQL without migrating its old data.
+
+    Registering, editing and deleting JEGA TV live channels now all require an OpenCard One login. A newly registered channel can be managed only by its creator, while the eight legacy channels can be managed by any signed-in OpenCard One user. The live page shows a sign-in banner and button, and the leftover Firebase Analytics was removed. The desktop and mobile news detail pages now both sign in through OpenCard One as well.
+
+    ### Deleting the old Firestore data and locking the rules
+
+    After the cutover we deleted all 56 documents in the old Firestore. All 56 deletions succeeded and zero documents remained. Security rules were locked to `allow read, write: if false;`, and an unauthenticated REST read with the public API key now returns `403 PERMISSION_DENIED`. Firebase Auth's 18 accounts (17 Google, 1 anonymous) were left untouched, as were other projects outside this work.
+
+    Live verification passed 58 API E2E checks and 12 OAuth PKCE token-exchange checks. The desktop and mobile sites showed 14 news items, JEGA TV showed 8 channels, and Message showed its OpenCard One-only sign-in screen. Terms and privacy pages in all four repositories were updated to state that data is now stored in HeatWave MySQL (effective December 23, 2026).
+
+    ## 4. Every dawn, to two places: dual automated backups
+
+    With the database in the cloud, backups were automated too. Every day at 04:15 KST, a systemd timer on the control-plane VM discovers every user database in HeatWave, dumps it with `mysqldump --single-transaction`, compresses it with `gzip -9`, and uploads it to two places at once.
+
+    | Backup | Store | Retention |
+    | --- | --- | --- |
+    | Primary | Oracle Object Storage (Osaka region, private bucket) | Auto-deleted after 30 days |
+    | Secondary | Backblaze B2 (private bucket, S3-compatible) | 30-day expiry + 1 day for noncurrent versions |
+
+    Objects are stored at `YYYY-MM-DD/<db>.sql.gz`. After uploading, the script checks sizes with `HEAD` on both stores and deletes the local temp file immediately. Backups use a dedicated least-privilege account with only the grants a dump needs, rather than full admin rights.
+
+    The first scheduled backup finished in 8.89 seconds at 05:37 UTC on December 23, capturing all four databases then in HeatWave (`opencard_one` with 22 tables, `opencard_joygonews` with 6, `opencard_message` with 6, `opencard_jegatv` with 1). Each file was downloaded from both stores to confirm matching sizes and identical SHA-256 hashes, a clean gzip decompression, a `CREATE TABLE` count equal to the number of tables, the `Dump completed` marker and the utf8mb4 charset. Reloading a dump into a real MySQL instance as a restore drill is left as a next step.
+
+    ## 5. Protecting database management with a Tailscale private mesh
+
+    HeatWave has only a private IP, so an administrator cannot reach MySQL directly over the public internet. We did not want to expose port 3306 anywhere either.
+
+    So we joined the Oracle Cloud control-plane VM, the home server and the administrator's phone into one private network with **Tailscale**. It is a WireGuard-based mesh: the two servers connect directly without a relay, with a 35–37 ms round trip. The control-plane VM advertises only the one HeatWave private IP (`/32`) as a subnet route, approved in the Tailscale admin console. The home server does not accept routes, and its firewall allows only the `tailscale0` interface, leaving existing public paths unchanged.
+
+    Now the administrator just turns on Tailscale on the phone to reach the HeatWave private network without opening a public port. The database stays off the public internet.
+
+    ## 6. Unified maintenance mode and a server-rendered status page
+
+    Two operational tools got upgrades along the way.
+
+    - **Maintenance mode for every service**: the admin console at `www.opencard.uk/admin` gained a **Maintenance** tab. One place controls a global on/off switch, individual toggles for 22 services, Korean and English titles and messages, and an estimated recovery time (KST). A `/maint.js` overlay included on each service page checks the public maintenance API every 60 seconds (15 seconds while the overlay is shown) and displays a full-screen notice when the service is under maintenance. If the API cannot be reached it fails open and shows the normal page; `/admin` and health checks are always exempt. All 22 services are covered, including the Cloudflare Workers for the blog, developer portal, support portal, short links and paste.
+    - **`status.opencard.uk` server rendering**: the initial HTML was only a ~500-character "loading" placeholder, which Google Search Console's live test rejected as a Soft 404. The Worker now reads KV state and renders into the initial HTML the overall status, last check time, 90-day uptime, average response, a table of 21 services, scheduled maintenance and incident history. Visible text grew from 535 to 3,234 characters and remains readable with JavaScript disabled. If SSR fails it falls back safely to the static HTML.
+
+    ## The overhaul at a glance
+
+    | Area | Before | After | Result |
+    | --- | --- | --- | --- |
+    | Auth DB | Home-server MySQL + SSH tunnel | Oracle MySQL HeatWave Always Free | ~9 s interruption · 19–65× faster internal queries · home reboots no longer matter |
+    | Edge cache | Cloudflare KV only | Upstash Redis + KV split | 0 KV writes for the 5-minute check · 97/1,000 KV writes that day |
+    | Community DB | Browser → Firestore directly | `api.opencard.uk` → HeatWave MySQL | 56 documents migrated · old data deleted and rules locked |
+    | Backups | No automated backup | Oracle Object Storage + Backblaze B2 | 4 databases · matching SHA-256 · 30-day retention |
+    | Admin network | Public SSH and tunnel | Tailscale mesh + subnet route | DB port 3306 stays private |
+    | Ops tools | Per-service manual notices | Unified maintenance mode + status SSR | 22 services · 6× more visible text |
+
+    ## A zero-dollar stack built from free tiers
+
+    | Component | Free allowance |
+    | --- | --- |
+    | Oracle MySQL HeatWave Always Free | 1 ECPU · 8 GiB · 50 GB data + 50 GB backup |
+    | Upstash Redis Free | 250 MB · 500k commands/month · 10 GB bandwidth |
+    | Oracle Object Storage | 20 GiB |
+    | Backblaze B2 | 10 GB |
+    | Cloudflare Workers · KV · Pages | Free tier |
+    | Tailscale | Personal free plan |
+
+    The December 23, 2026 overhaul cost nothing new. Instead of buying expensive hardware, we just decided again what lives where and what gets protected where.
+
+    ## Closing
+
+    After today's work, sign-in is no longer tied to the home server's power and internet, edge writes have headroom again, and community data sits behind an authenticated API. What remains is a real restore drill for the backups, putting new services on the same architecture, and keeping an eye on it all.
+
+    Related reads include our [OpenCard One development story](/posts/opencard-one-unified-account/) and [why OpenCard combines Oracle Cloud with a home server](/posts/oracle-cloud-and-home-server/). You can subscribe to new posts via RSS (`/rss.xml`).

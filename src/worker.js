@@ -153,7 +153,7 @@ export default {
         ok: true,
         service: "opencard-blog",
         site: SITE,
-        posts: 7,
+        posts: Object.keys(ASSETS).filter((k) => k.startsWith("/posts/") && k.endsWith("/index.html")).length,
         languages: ["ko", "en"],
         assets: Object.keys(ASSETS).length,
         images: Object.keys(BINARY_ASSETS).length,

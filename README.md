@@ -4,7 +4,7 @@
 
 ## 주요 기능
 
-- **초기 게시물 7편 (KO + EN)** — 제목·요약·본문 모두 한국어/영어 완비, 글별 고유 URL:
+- **게시물 8편 (KO + EN)** — 제목·요약·본문 모두 한국어/영어 완비, 글별 고유 URL:
   - `/posts/{slug}/` (KO) · `/en/posts/{slug}/` (EN)
 - **블로그 UX**
   - 카테고리 칩 필터 · 태그 칩 필터 · 실시간 검색(제목·요약·태그·본문, 다중 단어 AND 검색, `/` 단축키, `Esc` 초기화)
@@ -13,7 +13,7 @@
   - 데스크톱 sticky 목차(TOC) + 스크롤 위치 하이라이트, 모바일에서는 본문 앞 목차 카드
   - 글 공유: 링크 복사(클립보드 + 토스트), X, Facebook, 모바일 네이티브 공유(`navigator.share`)
   - 읽기 진행률 바
-  - RSS 피드: `/rss.xml` (KO+EN 전체 14개 아이템, `content:encoded` 포함), `/en/rss.xml` (영어 전용 7개)
+  - RSS 피드: `/rss.xml` (KO+EN 전체 16개 아이템, `content:encoded` 포함), `/en/rss.xml` (영어 전용 8개)
 - **다국어**
   - 헤더 `KO/EN` 토글(같은 글의 다른 언어 URL로 이동, 선택을 `localStorage`에 저장)
   - `detectLang()` (`window.detectLang`) — `?lang=` → `localStorage` → `navigator.languages` 우선순위로 시스템 언어 자동 감지
@@ -22,7 +22,7 @@
   - 글별 `title`·`description`·`keywords`, canonical, `hreflang`(ko/en/x-default), Open Graph(`article`), Twitter Card(`summary_large_image`)
   - 글별 1200×630 OG 이미지 (`/og/{lang}/{slug}.jpg`, 빌드 시 Pillow로 생성)
   - JSON-LD: 글은 `BlogPosting`, 홈은 `WebSite` + `Organization` + `Blog`
-  - `robots.txt`, `sitemap.xml`(hreflang 포함 18 URL), `/rss.xml` autodiscovery
+  - `robots.txt`, `sitemap.xml`(hreflang 포함 20 URL), `/rss.xml` autodiscovery
   - 이용약관(`/terms`)·개인정보처리방침(`/privacy`) 페이지 및 전 페이지 푸터 링크
 - **디자인**
   - OpenCard 다크 모던 스타일(네이비 그라데이션·글래스 카드·블루/바이올렛 액센트·Pretendard/시스템 폰트)
@@ -44,6 +44,7 @@
 | 5 | `why-free-alpine-linux-instances` | 무료 Alpine Linux 인스턴스를 제공하는 이유 | 2026-12-20 | 제품 |
 | 6 | `android-openness-campaign` | OpenCard의 안드로이드 개방성 캠페인 | 2026-12-21 | 캠페인 |
 | 7 | `opencard-2026-year-in-review` | OpenCard 2026년 개발 결산 (추천 글) | 2026-12-22 | 회고 |
+| 8 | `cloud-native-database-overhaul` | 홈서버에서 클라우드 네이티브로: 무중단 DB 이전과 보안 대개편 | 2026-12-23 | 인프라 |
 
 > 공개 글에는 집 IP·내부 호스트명·개인 주소·계정·비밀번호 등 민감 정보를 넣지 않습니다. 함안 홈서버·Oracle Cloud 중계·무료 Alpine 컨테이너·OpenCard One·`keepfree`(OPEN ANDROID) 맥락만 공개 가능한 수준으로 다룹니다.
 
@@ -52,7 +53,7 @@
 ```
 content/
   taxonomy.yml                 카테고리·태그 (KO/EN 라벨, 색상)
-  posts/*.yml                  게시물 7편 (YAML frontmatter + KO/EN Markdown 본문)
+  posts/*.yml                  게시물 8편 (YAML frontmatter + KO/EN Markdown 본문)
 public/
   styles.css                   다크 모던 디자인 시스템·반응형 (390×844 최적화)
   blog.js                      detectLang(), KO/EN 토글, 검색·필터, TOC·진행률·공유
@@ -60,7 +61,7 @@ public/
   404.html                     커스텀 404 (KO/EN)
   icon.svg                     파비콘
 scripts/
-  build.py                     정적 HTML 14쪽·RSS·sitemap·robots·OG 이미지 생성 + Worker 번들
+  build.py                     정적 HTML 16쪽·RSS·sitemap·robots·OG 이미지 생성 + Worker 번들
   deploy.py                    Cloudflare Worker 업로드 + DNS AAAA + Worker Route 연결
 src/
   worker.js                    라우팅·리다이렉트·보안 헤더·정적 자산 서빙
@@ -130,7 +131,7 @@ CLOUDFLARE_STATUS_TOKEN="$CLOUDFLARE_STATUS_TOKEN" python3 scripts/deploy.py
 | `/` · `/en/` | 한국어 / 영어 홈 (히어로·추천 글·검색·필터·글 목록) |
 | `/posts/{slug}/` · `/en/posts/{slug}/` | 글 본문 (KO/EN) + TOC·공유·이전/다음 글 |
 | `/terms` · `/privacy` | 이용약관 · 개인정보처리방침 (KO/EN, `?lang=en`) |
-| `/rss.xml` · `/en/rss.xml` | RSS 2.0 피드 (전체 14개 / 영어 7개) |
+| `/rss.xml` · `/en/rss.xml` | RSS 2.0 피드 (전체 16개 / 영어 8개) |
 | `/sitemap.xml` · `/robots.txt` | SEO |
 | `/og/{lang}/{slug}.jpg` · `/og/home-{lang}.jpg` | 1200×630 OG 이미지 |
 | `/styles.css` · `/blog.js` · `/icon.svg` | 정적 자산 |
