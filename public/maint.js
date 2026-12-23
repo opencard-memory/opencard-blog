@@ -263,6 +263,12 @@
         if (!document.hidden && Date.now() - lastFetch > 10000) poll(true);
       });
     } catch (e) { /* ignore */ }
+    try {
+      if (window.MutationObserver) {
+        new MutationObserver(function () { if (current && els) render(); })
+          .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+      }
+    } catch (e) { /* ignore */ }
     window.__ocMaintRefresh = function () { poll(true); };
 
     function start() { poll(true); }
