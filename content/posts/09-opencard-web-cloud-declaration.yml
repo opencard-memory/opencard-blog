@@ -1,0 +1,103 @@
+slug: opencard-web-cloud-declaration
+date: "2026-12-30T00:30:00+09:00"
+category: notice
+tags:
+  - opencard-web-cloud
+  - policy
+  - operations
+  - security
+featured: false
+accent: rose
+title:
+  ko: "OpenCard Web Cloud 운영 원칙 선언문"
+  en: "OpenCard Web Cloud Declaration of Operating Principles"
+summary:
+  ko: |
+    OpenCard Web Cloud는 학생·개발자·창작자의 순수한 개발과 서비스 학습을 위해 무료로 제공되는 클라우드입니다. 프록시·VPN·우회 터널링 노드, 다중 계정 어뷰징, 네트워크 폭주에 대해서는 예외 없는 무관용 원칙을 적용합니다.
+  en: |
+    OpenCard Web Cloud is a free cloud for students, developers and creators to learn and build. Proxies, VPNs, tunneling nodes, multi-account abuse and network flooding face a zero-tolerance policy without exception.
+body:
+  ko: |
+    ## 단호한 선언
+
+    OpenCard Web Cloud는 학생·개발자·창작자가 웹 서비스, 봇, 앱, 게임 서버 같은 것을 직접 만들고 배우는 **순수 개발 및 서비스 학습 목적**을 위해 무료로 제공되는 클라우드입니다.
+
+    그 목적을 지키기 위해, 아래의 약관 위반 행위에 대해서는 **예외 없는 무관용 원칙**을 적용합니다.
+
+    ## 예외 없는 금지 행위
+
+    - **프록시·VPN·우회 터널링 노드**의 운영 및 중계
+    - **다중 계정 어뷰징** — 계정 대량 생성·대여·공유 및 이를 통한 혜택 중복 수령
+    - **네트워크 폭주** — 대량 연결·트래픽 유발, 포트 스캔, 외부 공격·스팸
+    - 그 밖에 [이용약관](https://cloud.opencard.uk/)이 금지한 모든 행위
+
+    ## 어떻게 탐지하는가 — 파일은 보지 않습니다
+
+    OpenCard Web Cloud는 이용자 컨테이너 내부의 파일 내용을 열람하지 않습니다. 대신 호스트 커널 수준에서 확인할 수 있는 **실행 프로세스명**, **네트워크 연결 수**, **트래픽 이상 징후**를 자동으로 탐지합니다. 이 신호가 약관 위반을 가리키면 해당 컨테이너는 **즉시 중지**되고 계정은 **정지**됩니다.
+
+    > 우리는 당신의 코드와 파일을 읽지 않습니다. 그러나 당신의 컨테이너가 무엇을 하고 있는지는 호스트의 커널이 알고 있습니다.
+
+    ## 정지 이후 — 단 한 번의 항소
+
+    - 정지일로부터 **30일 이내**에 `support.opencard.uk`를 통해 **단 1회** 항소할 수 있습니다.
+    - 항소가 **기각**되거나 **기한이 지나면** 즉시 **영구 차단·삭제**됩니다.
+    - 정지 기간 동안 중지된 컨테이너의 본인 파일은 백업·다운로드할 수 있도록 유예됩니다. (중대한 위반으로 컨테이너가 즉시 삭제된 경우는 제외)
+
+    ## 정상 이용자를 위한 조치
+
+    이 원칙은 웹 서비스, 봇, 앱, 게임 서버를 정상적으로 개발·운영하는 이용자를 보호하기 위한 것입니다. 평범하게 개발하고 운영하는 이용자는 정지되지 않습니다. 무료 클라우드가 계속 무료로 유지되려면, 소수의 악용이 다수의 정상 이용자를 밀어내지 못하게 해야 합니다.
+
+    | 항목 | 원칙 |
+    | --- | --- |
+    | 제공 목적 | 순수 개발 및 서비스 학습 |
+    | 금지 행위 | 프록시·VPN·우회 터널링 노드, 다중 계정 어뷰징, 네트워크 폭주 |
+    | 탐지 방식 | 호스트 커널 수준의 실행 프로세스명·네트워크 연결 수·트래픽 이상 징후 (파일 내용 비열람) |
+    | 위반 조치 | 즉시 중지 및 계정 정지 |
+    | 항소 | 정지일로부터 30일 이내 `support.opencard.uk`를 통해 단 1회 |
+    | 기각·기한 경과 | 즉시 영구 차단 및 삭제 |
+
+    ## 마치며
+
+    OpenCard Web Cloud는 무료인 대신 신뢰 위에 운영됩니다. 이 선언문은 이용자와 운영자 사이의 약속이며, 예외는 없습니다. 항소 창구는 항상 `support.opencard.uk`에 열려 있습니다.
+  en: |
+    ## A firm declaration
+
+    OpenCard Web Cloud is a free cloud provided for students, developers and creators to build and learn — for **pure development and service learning purposes** such as web services, bots, apps and game servers.
+
+    To protect that purpose, the following Terms of Service violations are subject to a **zero-tolerance policy without exception**.
+
+    ## Prohibited without exception
+
+    - Operating or relaying **proxies, VPNs or circumvention tunneling nodes**
+    - **Multi-account abuse** — bulk account creation, lending or sharing, and duplicate benefit claims
+    - **Network flooding** — excessive connections or traffic, port scanning, external attacks or spam
+    - Any other act prohibited by the [Terms of Service](https://cloud.opencard.uk/)
+
+    ## How we detect it — we do not read your files
+
+    OpenCard Web Cloud never inspects the contents of files inside your container. Instead, we automatically detect signals visible at the host kernel level: **running process names**, **network connection counts** and **traffic anomalies**. When those signals indicate a Terms of Service violation, the container is **suspended immediately** and the account is **suspended**.
+
+    > We do not read your code or your files. But the host kernel knows what your container is doing.
+
+    ## After suspension — one appeal, and only one
+
+    - You may submit **a single appeal** through `support.opencard.uk` within **30 days** of the suspension date.
+    - If the appeal is **rejected**, or the deadline **passes**, the account is **permanently blocked and deleted** immediately.
+    - During the suspension period, the stopped container is retained so you can back up and download your own files. (Except where a serious violation caused the container to be deleted immediately.)
+
+    ## Protecting legitimate users
+
+    This policy exists to protect users who develop and operate web services, bots, apps and game servers normally. Legitimate users are not suspended. For a free cloud to stay free, a small number of abusers must not be allowed to push out the many legitimate users.
+
+    | Item | Principle |
+    | --- | --- |
+    | Purpose | Pure development and service learning |
+    | Prohibited | Proxies, VPNs, tunneling nodes, multi-account abuse, network flooding |
+    | Detection | Host-kernel process names, network connection counts, traffic anomalies (no file content access) |
+    | Action | Immediate stop and account suspension |
+    | Appeal | One appeal via `support.opencard.uk` within 30 days of suspension |
+    | Rejection or deadline passed | Immediate permanent block and deletion |
+
+    ## Closing
+
+    OpenCard Web Cloud is free, but it runs on trust. This declaration is a promise between users and the operator — with no exceptions. The appeal window is always open at `support.opencard.uk`.

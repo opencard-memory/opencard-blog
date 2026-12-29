@@ -19,6 +19,10 @@ categories:
     ko: 회고
     en: Retrospective
     color: "#38bdf8"
+  notice:
+    ko: 공지
+    en: Notice
+    color: "#f43f5e"
 
 tags:
   home-server:
@@ -111,3 +115,6 @@ tags:
   tls:
     ko: TLS
     en: TLS
+  policy:
+    ko: 정책
+    en: Policy

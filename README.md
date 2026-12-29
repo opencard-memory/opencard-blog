@@ -4,7 +4,7 @@
 
 ## 주요 기능
 
-- **게시물 8편 (KO + EN)** — 제목·요약·본문 모두 한국어/영어 완비, 글별 고유 URL:
+- **게시물 9편 (KO + EN)** — 제목·요약·본문 모두 한국어/영어 완비, 글별 고유 URL:
   - `/posts/{slug}/` (KO) · `/en/posts/{slug}/` (EN)
 - **블로그 UX**
   - 카테고리 칩 필터 · 태그 칩 필터 · 실시간 검색(제목·요약·태그·본문, 다중 단어 AND 검색, `/` 단축키, `Esc` 초기화)
@@ -45,6 +45,7 @@
 | 6 | `android-openness-campaign` | OpenCard의 안드로이드 개방성 캠페인 | 2026-12-21 | 캠페인 |
 | 7 | `opencard-2026-year-in-review` | OpenCard 2026년 개발 결산 (추천 글) | 2026-12-22 | 회고 |
 | 8 | `cloud-native-database-overhaul` | 홈서버에서 클라우드 네이티브로: 무중단 DB 이전과 보안 대개편 | 2026-12-23 | 인프라 |
+| 9 | `opencard-web-cloud-declaration` | OpenCard Web Cloud 운영 원칙 선언문 | 2026-12-30 | 공지 |
 
 > 공개 글에는 집 IP·내부 호스트명·개인 주소·계정·비밀번호 등 민감 정보를 넣지 않습니다. 함안 홈서버·Oracle Cloud 중계·무료 Alpine 컨테이너·OpenCard One·`keepfree`(OPEN ANDROID) 맥락만 공개 가능한 수준으로 다룹니다.
 
