@@ -14,9 +14,9 @@ title:
   en: "Why We Offer Free Alpine Linux Instances"
 summary:
   ko: |
-    0.1 OCPU, 256MB RAM, 1GB 디스크의 무료 Alpine 인스턴스 'OpenCard Web Cloud Nano'를 왜 만들었고, 어떤 제한과 안전장치로 운영하는지 소개합니다.
+    0.1 OCPU, 256MB RAM, 1GB 디스크의 무료 Alpine 인스턴스 'OpenCard Web Cloud Nano'를 왜 만들었고, 어떤 제한과 안전장치로 운영하는지 소개합니다. 인스턴스마다 전용 공인 IPv6가 기본 제공되고, 2027-01-03 23:59 KST까지 연말 5GB 확장 프로모션을 운영합니다.
   en: |
-    Why we built OpenCard Web Cloud Nano — free Alpine Linux instances with 0.1 OCPU, 256 MB RAM and 1 GB disk — and the limits and safeguards behind them.
+    Why we built OpenCard Web Cloud Nano — free Alpine Linux instances with 0.1 OCPU, 256 MB RAM, 1 GB disk and a dedicated public IPv6 address — plus the year-end 5 GB disk promotion until Jan 3, 2027 23:59 KST, the limits and the safeguards.
 body:
   ko: |
     ## 왜 Alpine Linux인가
@@ -36,11 +36,14 @@ body:
     | --- | --- |
     | CPU | 0.1 OCPU |
     | 메모리 | 256MB RAM |
-    | 디스크 | 1GB (XFS 하드 쿼터) |
+    | 디스크 | 1GB (XFS 하드 쿼터) · 연말 프로모션으로 2027-01-03 23:59 KST까지 5GB 무료 확장 신청 가능 |
     | 네트워크 | 10Mbps · 트래픽 무제한 |
+    | IPv6 | 인스턴스마다 전용 공인 IPv6 주소 자동 배정 (항상 ON · 1~65535 포트 사용 가능 · 아웃바운드 25번 차단 · 민감 포트 집중 감시) |
     | 운영체제 | Alpine Linux |
 
     콘솔에서는 시작·중지·재시작·삭제, 웹 콘솔, 로그 보기, 비밀번호 재설정, 커스텀 도메인 연결, HTTPS 서브도메인, TCP/UDP 포트 포워딩(최대 5개)을 제공합니다. SSH로 들어가 직접 패키지를 설치하거나, 간단한 웹 서버를 띄우거나, 봇을 돌릴 수 있습니다.
+
+    **2026-12-31 업데이트**: 신규 인스턴스는 지정한 이름이 일반 사용자 계정이 되고 `sudo`가 기본 설치됩니다(`sudo -i`로 root 전환, `PermitRootLogin no`). 호스트명은 `opencard-web-cloud-nano`, 프롬프트는 초록색으로 표시됩니다. 콘솔의 **OpenCard Proxy(Cloudflare)** 스위치로 도메인을 Cloudflare 경유(IPv4 전용 환경 접속·기본 DDoS 방어·IPv6 주소 보호) 또는 직접 IPv6 연결 중에서 고를 수 있으며, 기본값은 OFF(직접 연결)입니다. 무료 Universal SSL 환경에서는 2단계 서브도메인의 프록시 HTTPS 인증서가 Total TLS 전까지 자동 발급되지 않아 OFF를 권장합니다.
 
     ## 왜 무료로 제공하나
 
@@ -54,11 +57,11 @@ body:
 
     무료라고 해서 아무 제한 없이 열어 두면 서비스가 오래가지 못합니다. 그래서 다음과 같은 장치를 두었습니다.
 
-    - **이메일 인증**: Firebase 이메일 인증을 거쳐야만 가입할 수 있습니다.
+    - **이메일 인증**: OpenCard One 계정으로 이메일 인증을 거쳐야만 가입할 수 있습니다(카드 등록 없음, 1인 1인스턴스).
     - **다중 계정 감지**: 같은 IP에서 두 개 이상 가입하면 자동으로 플래그가 붙고 인스턴스가 중지되며, 세 번째 가입은 429로 막힙니다.
     - **리소스 격리**: Docker cgroup으로 `--cpus=0.1 --memory=256m --pids-limit=64`, `tc`로 10Mbps, XFS `pquota`로 1GB 하드 쿼터를 겁니다.
-    - **트래픽 감시**: 에이전트가 30초마다 CPU·대역폭·아웃바운드 연결 수를 보고하고, 비정상적인 사용이 감지되면 자동으로 중지합니다.
-    - **아웃바운드 격리**: 컨테이너 트래픽은 Cloudflare WARP를 거쳐 나가며 집 회선 IP를 노출하지 않습니다.
+    - **트래픽 감시**: 에이전트가 30초마다 CPU·대역폭·아웃바운드 연결 수를 보고하고, 비정상적인 사용이 감지되면 자동으로 중지합니다. 민감 포트 리스닝도 집중 감시 대상으로 기록됩니다.
+    - **격리**: 컨테이너는 호스트·다른 컨테이너·내부망으로 접근할 수 없습니다. 아웃바운드 IPv6는 인스턴스 자신의 전용 주소를 사용하며, 아웃바운드 25번 포트는 차단됩니다(465·587은 사용 가능).
     - **관리자 검토**: 플래그된 계정은 관리자 콘솔에서 확인하고 해제할 수 있습니다.
 
     ## 솔직한 한계
@@ -66,7 +69,7 @@ body:
     Nano는 무엇이든 돌리는 만능 서버가 아닙니다.
 
     - **256MB 메모리**: Java, 무거운 데이터베이스, 큰 빌드 도구에는 부족합니다. 정적 사이트, 봇, 웹훅, 작은 API, 리버스 프록시, 학습용에 맞는 크기입니다.
-    - **1GB 디스크**: 1,023MiB쯤에서 `No space left on device`가 납니다. 메모리 한도에 먼저 걸려 OOM이 나는 경우도 있습니다.
+    - **1GB 디스크**: 1,023MiB쯤에서 `No space left on device`가 납니다. 메모리 한도에 먼저 걸려 OOM이 나는 경우도 있습니다. 연말 프로모션(2027-01-03 23:59 KST까지)으로 5GB까지 무료 확장할 수 있습니다.
     - **0.1 OCPU**: 순간적으로 CPU를 많이 쓰는 작업에는 느립니다.
     - **단일 홈서버**: 집의 정전·회선 장애가 생기면 인스턴스도 영향을 받을 수 있습니다. 상태 페이지(`status.opencard.uk`)에서 상황을 안내합니다.
     - **SLA 없음**: 중요한 프로덕션 서비스보다는 실험·학습·소규모 개인 프로젝트에 쓰시길 권합니다.
@@ -74,8 +77,9 @@ body:
     ## 어떻게 시작하나
 
     1. `cloud.opencard.uk`에 접속해 **OpenCard One**으로 로그인합니다.
-    2. 인스턴스 만들기에서 이름과 SSH 키를 지정하고 Nano를 선택합니다.
-    3. 시작 버튼을 누르면 SSH 주소와 웹 콘솔이 준비됩니다. 커스텀 도메인이나 포트 포워딩도 콘솔에서 바로 설정할 수 있습니다.
+    2. 인스턴스 만들기에서 이름과 SSH 키를 지정하고 Nano를 선택합니다. 이 이름이 일반 사용자 계정이 되고, 주소와 SSH 포트, 전용 공인 IPv6 주소가 자동으로 배정됩니다.
+    3. 생성 직후 한 번 보여 주는 초기 비밀번호로 접속합니다. root 권한은 `sudo -i`로 전환하고, 시작 버튼을 누르면 웹 콘솔도 준비됩니다. 커스텀 도메인·포트 포워딩·OpenCard Proxy 스위치도 콘솔에서 바로 설정할 수 있습니다.
+    4. 디스크 5GB 무료 확장은 **2027년 1월 3일(일) 23:59 KST**까지 콘솔에서 신청할 수 있습니다(1인 1계정, 신청 즉시 적용).
 
     API로도 같은 작업을 자동화할 수 있습니다. OpenCard API 콘솔에서 키를 발급받고 문서를 참고해 인스턴스 정보를 조회하거나 관리할 수 있습니다.
 
@@ -98,11 +102,14 @@ body:
     | --- | --- |
     | CPU | 0.1 OCPU |
     | Memory | 256 MB RAM |
-    | Disk | 1 GB (hard XFS quota) |
+    | Disk | 1 GB (hard XFS quota) · 5 GB free with the year-end promotion until Jan 3, 2027 23:59 KST |
     | Network | 10 Mbps · unmetered traffic |
+    | IPv6 | Dedicated public IPv6 address per instance (always on · ports 1–65535 open · outbound port 25 blocked · sensitive ports monitored) |
     | OS | Alpine Linux |
 
     The console provides start, stop, restart and delete, a web console, log viewing, password reset, custom domains, HTTPS subdomains and TCP/UDP port forwarding (up to five ports). You can SSH in, install packages, run a small web server or host a bot.
+
+    **Update (Dec 31, 2026):** on new instances the name you choose becomes a regular Linux user account with `sudo` (`sudo -i` switches to root; root SSH login is disabled with `PermitRootLogin no`), the hostname is `opencard-web-cloud-nano`, and the prompt is green. An **OpenCard Proxy (Cloudflare)** switch in the console lets you choose between Cloudflare-proxied access (reachable from IPv4-only networks, basic DDoS protection, hides the IPv6 address) and direct IPv6; the default is OFF (direct). With the free Universal SSL plan, HTTPS behind the proxy on 2-level subdomains needs Total TLS first, so OFF is recommended for now.
 
     ## Why offer it for free?
 
@@ -116,11 +123,11 @@ body:
 
     Free with no limits would not last long. So several mechanisms are in place:
 
-    - **Email verification**: accounts can only be created after Firebase email verification.
+    - **Email verification**: accounts are created through OpenCard One email verification (no card required, one instance per person).
     - **Multi-account detection**: two or more sign-ups from the same IP are flagged automatically and their instances stopped; a third sign-up receives 429.
     - **Resource isolation**: Docker cgroups apply `--cpus=0.1 --memory=256m --pids-limit=64`, `tc` shapes traffic to 10 Mbps, and XFS `pquota` enforces a 1 GB hard disk quota.
-    - **Traffic monitoring**: the agent reports CPU, bandwidth and outbound connection counts every 30 seconds and stops instances when usage looks abnormal.
-    - **Outbound isolation**: container traffic exits through Cloudflare WARP without exposing the home line's IP.
+    - **Traffic monitoring**: the agent reports CPU, bandwidth and outbound connection counts every 30 seconds and stops instances when usage looks abnormal. Listening on sensitive ports is logged for focused monitoring.
+    - **Isolation**: containers cannot reach the host, other containers or internal networks. Outbound IPv6 uses the instance's own dedicated address, and outbound port 25 is blocked (465/587 work).
     - **Admin review**: flagged accounts can be reviewed and cleared from the admin console.
 
     ## Honest limits
@@ -128,7 +135,7 @@ body:
     Nano is not an everything server.
 
     - **256 MB RAM**: too small for Java, heavy databases or large build tools. It suits static sites, bots, webhooks, small APIs, reverse proxies and learning.
-    - **1 GB disk**: `No space left on device` appears around 1,023 MiB, and memory limits can trigger OOM even earlier.
+    - **1 GB disk**: `No space left on device` appears around 1,023 MiB, and memory limits can trigger OOM even earlier. The year-end promotion (until Jan 3, 2027 23:59 KST) upgrades the disk to 5 GB for free.
     - **0.1 OCPU**: bursty CPU-heavy work will feel slow.
     - **Single home server**: power cuts or ISP issues at home can affect instances. The status page (`status.opencard.uk`) reports what is happening.
     - **No SLA**: use it for experiments, learning and small personal projects rather than critical production workloads.
@@ -136,8 +143,9 @@ body:
     ## How to start
 
     1. Open `cloud.opencard.uk` and sign in with **OpenCard One**.
-    2. Create an instance: choose a name and SSH key, and select Nano.
-    3. Press start and you get an SSH address and a web console. Custom domains and port forwarding are configured right in the console.
+    2. Create an instance: choose a name and SSH key, and select Nano. The name becomes a regular user account, and the web address, SSH port and dedicated public IPv6 address are assigned automatically.
+    3. Use the initial password shown once to sign in; `sudo -i` switches to root, and pressing start prepares the web console. Custom domains, port forwarding and the OpenCard Proxy switch are configured right in the console.
+    4. The free 5 GB disk upgrade can be requested in the console until **Jan 3, 2027 23:59 KST** (one per account, applied immediately).
 
     The same operations can be automated through the API. Issue a key in the OpenCard API console and follow the docs to query or manage instances.
 
