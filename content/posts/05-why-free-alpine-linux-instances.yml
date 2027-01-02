@@ -14,9 +14,9 @@ title:
   en: "Why We Offer Free Alpine Linux Instances"
 summary:
   ko: |
-    0.1 OCPU, 256MB RAM, 1GB 디스크의 무료 Alpine 인스턴스 'OpenCard Web Cloud Nano'를 왜 만들었고, 어떤 제한과 안전장치로 운영하는지 소개합니다. 인스턴스마다 전용 공인 IPv6가 기본 제공되고, 2027-01-03 23:59 KST까지 연말 5GB 확장 프로모션을 운영합니다.
+    0.1 OCPU, 256MB RAM, 1GB 디스크의 무료 Alpine 인스턴스 'OpenCard Web Cloud Nano'를 왜 만들었고, 어떤 제한과 안전장치로 운영하는지 소개합니다. 인스턴스마다 전용 공인 IPv6가 기본 제공되고, 2027-01-03 23:59 KST까지 연말 5GB 확장 프로모션을 운영합니다. 2027-01-02에는 같은 콘솔에 nano Plus v2 · OWC DB · OWC S3 · Web Host/Backend only가 추가되고, Cloud Education · OpenCard Mail · OWC Games · 지원 트랙이 열렸습니다.
   en: |
-    Why we built OpenCard Web Cloud Nano — free Alpine Linux instances with 0.1 OCPU, 256 MB RAM, 1 GB disk and a dedicated public IPv6 address — plus the year-end 5 GB disk promotion until Jan 3, 2027 23:59 KST, the limits and the safeguards.
+    Why we built OpenCard Web Cloud Nano — free Alpine Linux instances with 0.1 OCPU, 256 MB RAM, 1 GB disk and a dedicated public IPv6 address — plus the year-end 5 GB disk promotion until Jan 3, 2027 23:59 KST, the limits and the safeguards. On Jan 2, 2027 the console added nano Plus v2, OWC DB, OWC S3 and Web Host/Backend only, alongside Cloud Education, OpenCard Mail, OWC Games and transparent support tiers.
 body:
   ko: |
     ## 왜 Alpine Linux인가
@@ -44,6 +44,20 @@ body:
     콘솔에서는 시작·중지·재시작·삭제, 웹 콘솔, 로그 보기, 비밀번호 재설정, 커스텀 도메인 연결, HTTPS 서브도메인, TCP/UDP 포트 포워딩(최대 5개)을 제공합니다. SSH로 들어가 직접 패키지를 설치하거나, 간단한 웹 서버를 띄우거나, 봇을 돌릴 수 있습니다.
 
     **2026-12-31 업데이트**: 신규 인스턴스는 지정한 이름이 일반 사용자 계정이 되고 `sudo`가 기본 설치됩니다(`sudo -i`로 root 전환, `PermitRootLogin no`). 호스트명은 `opencard-web-cloud-nano`, 프롬프트는 초록색으로 표시됩니다. 콘솔의 **OpenCard Proxy(Cloudflare)** 스위치로 도메인을 Cloudflare 경유(IPv4 전용 환경 접속·기본 DDoS 방어·IPv6 주소 보호) 또는 직접 IPv6 연결 중에서 고를 수 있으며, 기본값은 OFF(직접 연결)입니다. 무료 Universal SSL 환경에서는 2단계 서브도메인의 프록시 HTTPS 인증서가 Total TLS 전까지 자동 발급되지 않아 OFF를 권장합니다.
+
+    **2027-01-02 업데이트 — OpenCard 생태계 출시**: 이제 OpenCard Web Cloud 콘솔 하나에서 아래 서비스를 모두 쓸 수 있습니다.
+
+    - **Cloud Education** (`https://edu.opencard.uk`) — 외부 네트워크가 없는 **`--network none` 격리 학습 샌드박스**입니다. OpenCard One으로 로그인하고 **4트랙 17개 인터랙티브 미션**(Web Learn 4 · Linux Learn 5 · Network Learn 4 · Security Learn 4)을 게임 튜토리얼처럼 한 목표씩 따라 합니다. 힌트 1·2, 예시 한 줄 채우기, 자동 채점을 제공하고 챌린지 모드는 준비 중입니다. 교사용 클래스룸 모드(8자 초대 코드)도 개인 Learn과 분리되어 따로 있습니다.
+    - **nano Plus v2** — **1GB RAM · 1CPU · 10Mbps · 5GB 디스크**(5GB 상시 포함)를 **최대 10명이 공유**하는 풀입니다. 멤버마다 격리된 Alpine 컨테이너에서 실제 `root`·`apk`·전용 IPv6를 그대로 씁니다. 10명이 차면 새 풀이 자동으로 열립니다.
+    - **OWC DB** — 계정당 1개, 100MB 무료 관리형 DB입니다. SQLite · 관계형 SQL · NoSQL · KV 중 하나를 고르며, 지금은 SQLite·관계형 SQL·NoSQL을 바로 쓸 수 있고 KV는 준비 중입니다.
+    - **OWC S3 bucket** (`https://s3.opencard.uk`) — 계정당 10GB 무료 오브젝트 스토리지입니다(버킷 최대 3개, 드래그 앤 드롭 업로드, 서명 다운로드 링크).
+    - **Web Host & Backend only** (`https://cloud.opencard.uk/hosting/`) — ZIP으로 사이트를 배포하고 롤백하거나, 쓰기 전용 환경변수와 필요할 때만 깨우는 백엔드 앱을 올립니다.
+    - **OpenCard Mail** (`https://mail.opencard.uk`) — 1인 1개씩 `@mail.opencard.uk`(사람용)와 `@agent.opencard.uk`(AI 에이전트용, MCP 연동) 주소를 줍니다.
+    - **OWC Games** (`https://games.opencard.uk`) — 웹 플레이, Windows·Ubuntu `.deb`·Arch `PKGBUILD` 데스크톱 패키징, Android TV 런처 소스를 갖춘 인디 게임 스토어·개발자 포털입니다. 결제는 Buy Me a Coffee 후원으로 적립한 크레딧으로 합니다.
+    - **지원 트랙** (`https://www.opencard.uk/tiers`) — Team · Enterprise · Cloud Education 세 트랙을 투명하게 안내합니다. 전화 상담·24/7 대응·표준 SLA는 없다고 먼저 밝힙니다.
+    - 발표 시점에 KR-Southeast 리전은 인스턴스 슬롯 100개 중 37개를 쓰고 있었습니다.
+
+    **솔직한 운영 안내**: 혼자 운영하는 학생 프로젝트이고 모든 무료 한도는 그대로 무료입니다. 수익은 Buy Me a Coffee 후원뿐이며, 가짜 SLA나 인증·수상 실적은 내세우지 않습니다.
 
     ## 왜 무료로 제공하나
 
@@ -110,6 +124,20 @@ body:
     The console provides start, stop, restart and delete, a web console, log viewing, password reset, custom domains, HTTPS subdomains and TCP/UDP port forwarding (up to five ports). You can SSH in, install packages, run a small web server or host a bot.
 
     **Update (Dec 31, 2026):** on new instances the name you choose becomes a regular Linux user account with `sudo` (`sudo -i` switches to root; root SSH login is disabled with `PermitRootLogin no`), the hostname is `opencard-web-cloud-nano`, and the prompt is green. An **OpenCard Proxy (Cloudflare)** switch in the console lets you choose between Cloudflare-proxied access (reachable from IPv4-only networks, basic DDoS protection, hides the IPv6 address) and direct IPv6; the default is OFF (direct). With the free Universal SSL plan, HTTPS behind the proxy on 2-level subdomains needs Total TLS first, so OFF is recommended for now.
+
+    **Update (Jan 2, 2027) — the OpenCard ecosystem is live:** the same OpenCard Web Cloud console now brings all of this together:
+
+    - **Cloud Education** (`https://edu.opencard.uk`) — a free learning sandbox with **`--network none`** isolation. Sign in with OpenCard One and work through **4 tracks, 17 interactive missions** (Web Learn 4 · Linux Learn 5 · Network Learn 4 · Security Learn 4) like a game tutorial: one goal at a time, hint 1 and 2, "fill with example" and auto-grading. Challenge Mode is in progress, and a separate Classroom mode (8-character invite code) is available for teachers.
+    - **nano Plus v2** — a shared pool of **1 GB RAM · 1 CPU · 10 Mbps · 5 GB disk** (5 GB always included) for **up to 10 people**. Every member gets their own isolated Alpine container with real `root`, `apk` and a dedicated IPv6 address; a new pool opens automatically every 10 members.
+    - **OWC DB** — one managed database per account, 100 MB free: choose one of SQLite, Relational SQL, NoSQL or KV. SQLite, Relational SQL and NoSQL are live now; KV is in progress.
+    - **OWC S3 bucket** (`https://s3.opencard.uk`) — 10 GB free object storage per account (up to 3 buckets, drag-and-drop upload, signed download links).
+    - **Web Host & Backend only** (`https://cloud.opencard.uk/hosting/`) — deploy a site from a ZIP with rollback, or a backend app with write-only environment variables and on-demand wake.
+    - **OpenCard Mail** (`https://mail.opencard.uk`) — one `@mail.opencard.uk` address (personal) and one `@agent.opencard.uk` address (AI agent, MCP endpoint) per user.
+    - **OWC Games** (`https://games.opencard.uk`) — an indie game store and Developer portal: browser play, Windows / Ubuntu `.deb` / Arch `PKGBUILD` desktop packaging and an Android TV launcher source; purchases use credits earned through Buy Me a Coffee donations.
+    - **Support & Dev Tiers** (`https://www.opencard.uk/tiers`) — transparent Team · Enterprise · Cloud Education tracks. No phone support, no 24/7 promise, no standard SLA.
+    - On launch day the KR-Southeast region showed 37 of 100 instance slots in use.
+
+    **Honest status note:** this is a solo, student-run project and every free limit stays free. The only funding is Buy Me a Coffee donations; there is no SLA and there are no certifications or awards to claim.
 
     ## Why offer it for free?
 
